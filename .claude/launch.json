@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "krevia-panel",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server/src/main.ts"],
+      "port": 2087
+    },
+    {
+      "name": "krevia-panel-alt",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--env-file=.claude/preview.env", "server/src/main.ts"],
+      "port": 2097
+    },
+    {
+      "name": "krevia-web-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["node_modules/vite/bin/vite.js", "web", "--port", "5173", "--strictPort"],
+      "port": 5173
+    }
+  ]
+}

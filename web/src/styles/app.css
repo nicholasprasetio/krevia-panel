@@ -1,0 +1,230 @@
+/*
+ * Krevia Panel design tokens (Tailwind CSS 4, CSS-first config).
+ * Semantic colours switch automatically in dark mode (class "dark" on <html>).
+ * Module authors: use the semantic utilities (bg-surface, text-fg-muted, border-line, bg-primary, text-success…)
+ * instead of raw palette colours so pages look right in both themes.
+ */
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/jetbrains-mono';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --kp-canvas: #f4f6fa;
+  --kp-surface: #ffffff;
+  --kp-surface-2: #f8fafc;
+  --kp-surface-3: #e8eef5;
+  --kp-overlay: rgb(10 18 32 / 0.48);
+  --kp-line: #dce3eb;
+  --kp-line-strong: #c3cedb;
+  --kp-fg: #17263a;
+  --kp-fg-muted: #47576a;
+  --kp-fg-subtle: #627083;
+
+  --kp-primary: #2f6bff;
+  --kp-primary-hover: #1f58e6;
+  --kp-primary-fg: #ffffff;
+  --kp-primary-soft: #eaf1ff;
+  --kp-primary-text: #1d54d4;
+
+  --kp-success: #11623b;
+  --kp-success-soft: #e6f5ec;
+  --kp-success-solid: #16a34a;
+  --kp-warning: #983708;
+  --kp-warning-soft: #fff3e3;
+  --kp-warning-solid: #f59e0b;
+  --kp-danger: #b42318;
+  --kp-danger-soft: #fdecea;
+  --kp-danger-solid: #dc2626;
+  --kp-danger-hover: #b91c1c;
+  --kp-info: #0b5cad;
+  --kp-info-soft: #e7f2ff;
+  --kp-info-solid: #0ea5e9;
+
+  --kp-nav: #14263e;
+  --kp-nav-2: #1b3150;
+  --kp-nav-fg: #b8c6d9;
+  --kp-nav-fg-strong: #ffffff;
+  --kp-nav-line: rgb(255 255 255 / 0.08);
+  --kp-nav-hover: rgb(255 255 255 / 0.06);
+
+  --kp-chart-1: #2f6bff;
+  --kp-chart-2: #14b8a6;
+  --kp-chart-3: #f59e0b;
+  --kp-chart-4: #a855f7;
+  --kp-chart-5: #ef4444;
+  --kp-chart-6: #64748b;
+  --kp-chart-grid: #e5eaf1;
+  --kp-chart-axis: #627083;
+}
+
+.dark {
+  --kp-canvas: #0a101c;
+  --kp-surface: #0f1828;
+  --kp-surface-2: #142034;
+  --kp-surface-3: #1b2a42;
+  --kp-overlay: rgb(2 6 14 / 0.66);
+  --kp-line: #213049;
+  --kp-line-strong: #2f4262;
+  --kp-fg: #e6ecf5;
+  --kp-fg-muted: #a5b4c9;
+  --kp-fg-subtle: #8293ab;
+
+  --kp-primary: #3a74ff;
+  --kp-primary-hover: #5687ff;
+  --kp-primary-fg: #ffffff;
+  --kp-primary-soft: rgb(58 116 255 / 0.16);
+  --kp-primary-text: #8db0ff;
+
+  --kp-success: #5fd49b;
+  --kp-success-soft: rgb(22 163 74 / 0.16);
+  --kp-success-solid: #22c55e;
+  --kp-warning: #f6b85a;
+  --kp-warning-soft: rgb(245 158 11 / 0.15);
+  --kp-warning-solid: #f59e0b;
+  --kp-danger: #ff8f85;
+  --kp-danger-soft: rgb(239 68 68 / 0.16);
+  --kp-danger-solid: #e5484d;
+  --kp-danger-hover: #f05a5e;
+  --kp-info: #7cc4ff;
+  --kp-info-soft: rgb(14 165 233 / 0.15);
+  --kp-info-solid: #38bdf8;
+
+  --kp-nav: #0c1626;
+  --kp-nav-2: #13223a;
+
+  --kp-chart-1: #5b8cff;
+  --kp-chart-2: #2dd4bf;
+  --kp-chart-3: #fbbf24;
+  --kp-chart-4: #c084fc;
+  --kp-chart-5: #f87171;
+  --kp-chart-6: #94a3b8;
+  --kp-chart-grid: #1e2c44;
+  --kp-chart-axis: #8293ab;
+}
+
+@theme inline {
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-canvas: var(--kp-canvas);
+  --color-surface: var(--kp-surface);
+  --color-surface-2: var(--kp-surface-2);
+  --color-surface-3: var(--kp-surface-3);
+  --color-overlay: var(--kp-overlay);
+  --color-line: var(--kp-line);
+  --color-line-strong: var(--kp-line-strong);
+  --color-fg: var(--kp-fg);
+  --color-fg-muted: var(--kp-fg-muted);
+  --color-fg-subtle: var(--kp-fg-subtle);
+
+  --color-primary: var(--kp-primary);
+  --color-primary-hover: var(--kp-primary-hover);
+  --color-primary-fg: var(--kp-primary-fg);
+  --color-primary-soft: var(--kp-primary-soft);
+  --color-primary-text: var(--kp-primary-text);
+
+  --color-success: var(--kp-success);
+  --color-success-soft: var(--kp-success-soft);
+  --color-success-solid: var(--kp-success-solid);
+  --color-warning: var(--kp-warning);
+  --color-warning-soft: var(--kp-warning-soft);
+  --color-warning-solid: var(--kp-warning-solid);
+  --color-danger: var(--kp-danger);
+  --color-danger-soft: var(--kp-danger-soft);
+  --color-danger-solid: var(--kp-danger-solid);
+  --color-danger-hover: var(--kp-danger-hover);
+  --color-info: var(--kp-info);
+  --color-info-soft: var(--kp-info-soft);
+  --color-info-solid: var(--kp-info-solid);
+
+  --color-nav: var(--kp-nav);
+  --color-nav-2: var(--kp-nav-2);
+  --color-nav-fg: var(--kp-nav-fg);
+  --color-nav-fg-strong: var(--kp-nav-fg-strong);
+  --color-nav-line: var(--kp-nav-line);
+  --color-nav-hover: var(--kp-nav-hover);
+}
+
+@theme {
+  --color-brand-navy: #14263e;
+  --color-brand-blue: #2f6bff;
+
+  --shadow-xs: 0 1px 2px 0 rgb(16 24 40 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(16 24 40 / 0.07), 0 1px 2px -1px rgb(16 24 40 / 0.05);
+  --shadow-md: 0 4px 12px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
+  --shadow-lg: 0 12px 32px -6px rgb(16 24 40 / 0.16), 0 4px 8px -4px rgb(16 24 40 / 0.06);
+  --shadow-xl: 0 24px 48px -12px rgb(16 24 40 / 0.24);
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+
+  --animate-fade-in: kp-fade-in 160ms ease-out;
+  --animate-fade-out: kp-fade-out 120ms ease-in;
+  --animate-scale-in: kp-scale-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-scale-out: kp-scale-out 120ms ease-in;
+  --animate-slide-in-right: kp-slide-in-right 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-out-right: kp-slide-out-right 160ms ease-in;
+  --animate-slide-in-left: kp-slide-in-left 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-out-left: kp-slide-out-left 160ms ease-in;
+  --animate-pop-in: kp-pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-shimmer: kp-shimmer 1.6s ease-in-out infinite;
+  --animate-indeterminate: kp-indeterminate 1.2s ease-in-out infinite;
+
+  @keyframes kp-fade-in { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes kp-fade-out { from { opacity: 1 } to { opacity: 0 } }
+  @keyframes kp-scale-in { from { opacity: 0; transform: translateY(6px) scale(0.98) } to { opacity: 1; transform: none } }
+  @keyframes kp-scale-out { from { opacity: 1; transform: none } to { opacity: 0; transform: scale(0.98) } }
+  @keyframes kp-slide-in-right { from { transform: translateX(100%) } to { transform: none } }
+  @keyframes kp-slide-out-right { from { transform: none } to { transform: translateX(100%) } }
+  @keyframes kp-slide-in-left { from { transform: translateX(-100%) } to { transform: none } }
+  @keyframes kp-slide-out-left { from { transform: none } to { transform: translateX(-100%) } }
+  @keyframes kp-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98) } to { opacity: 1; transform: none } }
+  @keyframes kp-shimmer { 0% { opacity: 1 } 50% { opacity: 0.45 } 100% { opacity: 1 } }
+  @keyframes kp-indeterminate { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } }
+}
+
+@layer base {
+  *, ::before, ::after { border-color: var(--kp-line); }
+  html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; }
+  body {
+    @apply bg-canvas text-fg font-sans antialiased;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  ::selection { background: rgb(47 107 255 / 0.22); }
+  :focus-visible { outline: 2px solid var(--kp-primary); outline-offset: 2px; }
+  code, kbd, pre, samp { font-family: var(--font-mono); }
+  button:not(:disabled), [role='button']:not([aria-disabled='true']) { cursor: pointer; }
+  input::-ms-reveal { display: none; }
+  .dark { color-scheme: dark; }
+  * { scrollbar-width: thin; scrollbar-color: var(--kp-line-strong) transparent; }
+}
+
+@layer components {
+  /* Focus ring helper used by interactive components. */
+  .kp-focus { @apply outline-none focus-visible:ring-2 focus-visible:ring-primary/45 focus-visible:ring-offset-2 focus-visible:ring-offset-surface; }
+  /* Field base used by Input/Select/Textarea. */
+  .kp-field {
+    @apply w-full rounded-md border border-line-strong bg-surface text-fg shadow-xs placeholder:text-fg-subtle
+      transition-[border-color,box-shadow] duration-150
+      hover:border-fg-subtle/60
+      focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/20
+      disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle
+      aria-[invalid=true]:border-danger-solid aria-[invalid=true]:focus:ring-danger-solid/20;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

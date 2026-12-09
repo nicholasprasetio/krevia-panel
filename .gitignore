@@ -1,0 +1,47 @@
+# Krevia Panel: files that never belong in the repository.
+# deploy/lib/common.sh (RSYNC_EXCLUDES) skips the runtime folders below when it installs the panel on a server.
+
+# Dependencies (npm ci restores them from package-lock.json)
+node_modules/
+
+# Build output (npm run build)
+/web/dist/
+*.tsbuildinfo
+/server/tsconfig.*.tmp.json
+coverage/
+
+# Simulation-mode runtime data: SQLite database, session signing key (secret.key), sandbox, uploads, backups
+/data/
+.smoke-domains/
+# safety net in case a data folder is created somewhere else
+secret.key
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Environment files hold secrets. Servers keep theirs in /etc/krevia/krevia.env.
+.env
+.env.*
+*.env
+# local preview settings for Claude Code (port and host only, no secrets)
+!/.claude/preview.env
+
+# Claude Code: personal settings and temporary worktrees stay on this computer
+/.claude/settings.local.json
+/.claude/worktrees/
+
+# Logs and scratch files
+*.log
+npm-debug.log*
+/.kp-*
+*.tmp
+*.swp
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

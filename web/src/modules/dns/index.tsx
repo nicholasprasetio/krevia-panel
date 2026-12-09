@@ -1,0 +1,78 @@
+import { lazy } from 'react';
+import { Globe2, Network, RefreshCw, ServerCog, FileCode2 } from 'lucide-react';
+import { defineModule } from '@/lib/modules';
+
+export default defineModule({
+  key: 'dns',
+  hosting: [
+    {
+      path: 'dns',
+      title: { id: 'Editor Zona DNS', en: 'DNS Zone Editor' },
+      description: { id: 'Atur record DNS domain Anda: website, email, verifikasi, lengkap dengan cek kesehatan.', en: 'Manage your domain DNS records: website, email, verification, with a health check.' },
+      icon: Globe2,
+      group: 'domains',
+      order: 40,
+      feature: 'dns',
+      keywords: ['dns', 'zone', 'zona', 'record', 'a record', 'cname', 'mx', 'txt', 'spf', 'dkim', 'dmarc', 'nameserver', 'ttl', 'google workspace', 'microsoft 365'],
+      component: lazy(() => import('./pages/ZoneEditorPage')),
+    },
+    {
+      path: 'dns/ddns',
+      title: { id: 'Dynamic DNS', en: 'Dynamic DNS' },
+      description: { id: 'Arahkan nama host ke IP yang berubah-ubah (rumah, kantor, CCTV) lewat satu alamat URL.', en: 'Point a hostname at a changing IP (home, office, CCTV) through a single update URL.' },
+      icon: RefreshCw,
+      group: 'domains',
+      order: 45,
+      feature: 'dns_ddns',
+      keywords: ['ddns', 'dynamic dns', 'ip dinamis', 'update url', 'cctv', 'router'],
+      component: lazy(() => import('./pages/DynamicDns')),
+    },
+  ],
+  admin: [
+    {
+      path: 'dns',
+      title: { id: 'Zona DNS', en: 'DNS Zones' },
+      description: { id: 'Semua zona DNS di server, status kesehatan, DNSSEC, dan pembangunan ulang.', en: 'Every DNS zone on the server, health status, DNSSEC and rebuilds.' },
+      icon: Globe2,
+      group: 'dns',
+      order: 10,
+      permission: 'dns.manage',
+      keywords: ['dns', 'zone', 'zona', 'record', 'dnssec', 'rebuild', 'bangun ulang'],
+      component: lazy(() => import('./pages/AdminZones')),
+    },
+    { path: 'dns/zones/:zoneId', title: { id: 'Detail Zona DNS', en: 'DNS Zone Details' }, group: 'dns', nav: false, permission: 'dns.manage', component: lazy(() => import('./pages/AdminZoneDetail')) },
+    {
+      path: 'dns/template',
+      title: { id: 'Template DNS', en: 'DNS Template' },
+      description: { id: 'Record bawaan yang dipasang otomatis di setiap domain baru.', en: 'Default records applied automatically to every new domain.' },
+      icon: FileCode2,
+      group: 'dns',
+      order: 20,
+      roles: ['super_admin'],
+      keywords: ['template', 'templat', 'default record', 'bawaan'],
+      component: lazy(() => import('./pages/AdminTemplate')),
+    },
+    {
+      path: 'dns/nameservers',
+      title: { id: 'Nameserver', en: 'Nameservers' },
+      description: { id: 'Nama nameserver, glue record, dan pengaturan DNSSEC server.', en: 'Nameserver names, glue records and server DNSSEC settings.' },
+      icon: Network,
+      group: 'dns',
+      order: 30,
+      roles: ['super_admin'],
+      keywords: ['nameserver', 'ns1', 'ns2', 'glue', 'registrar', 'dnssec', 'ds'],
+      component: lazy(() => import('./pages/AdminNameservers')),
+    },
+    {
+      path: 'dns/secondary',
+      title: { id: 'DNS Sekunder', en: 'Secondary DNS' },
+      description: { id: 'Server DNS cadangan yang menyalin zona lewat AXFR.', en: 'Backup DNS servers that copy zones via AXFR.' },
+      icon: ServerCog,
+      group: 'dns',
+      order: 40,
+      roles: ['super_admin'],
+      keywords: ['secondary', 'sekunder', 'axfr', 'slave', 'notify', 'cadangan'],
+      component: lazy(() => import('./pages/AdminSecondary')),
+    },
+  ],
+});

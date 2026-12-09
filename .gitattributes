@@ -1,0 +1,29 @@
+# The panel runs on Linux servers: keep LF line endings in every text file, also in Windows checkouts.
+* text=auto eol=lf
+*.sh text eol=lf
+*.svg text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.pdf binary
+*.wasm binary
+*.gz binary
+*.tgz binary
+*.zip binary
+*.tar binary
+*.xz binary
+*.bz2 binary
+*.db binary
+*.sqlite binary
+*.p12 binary
+*.pfx binary
