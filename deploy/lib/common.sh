@@ -405,6 +405,10 @@ migrate_panel_socket() {
   backup=$(mktemp -d)
   cp -a "$conf" "$backup/10.conf"; [[ -f $hooks ]] && cp -a "$hooks" "$backup/11.conf"
   sed -i -E "s|^([[:space:]]*)server 127\.0\.0\.1:[0-9]+;|\1server unix:$PANEL_SOCKET;|" "$conf"
+  # http:// typed on the panel's TLS port (nginx code 497, "plain HTTP request was sent to HTTPS port"): redirect to https.
+  # The first "http2 on;" belongs to the panel-port server block of the template.
+  grep -q 'error_page 497' "$conf" ||
+    sed -i -E '0,/^([[:space:]]*)http2 on;$/s//&\n\1error_page 497 =301 https:\/\/$host:$server_port$request_uri;/' "$conf"
   sed "s|__INTERNAL_PORT__|$port|g" "$tpl_dir/krevia-panel-hooks.conf.tpl" | put_file "$hooks" 0644
   if nginx -t >/dev/null 2>&1; then
     rm -rf "$backup"

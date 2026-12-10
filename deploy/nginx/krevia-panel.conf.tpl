@@ -18,6 +18,7 @@ server {
     listen __PANEL_PORT__ ssl;
     listen [::]:__PANEL_PORT__ ssl;
     http2 on;
+    error_page 497 =301 https://$host:$server_port$request_uri;
     server_name _;
 
     ssl_certificate     /etc/krevia/ssl/_service/panel/fullchain.pem;
