@@ -27,13 +27,13 @@ export default function Updates() {
     url: `${ADMIN}/updates/check`,
     onSuccess: (r) => setJob({ id: r.job.id, title: { id: 'Memeriksa pembaruan', en: 'Checking for updates' } }),
   });
-  const upgrade = useApiMutation<{ security_only?: boolean; packages?: string[] }, JobResponse>({
+  const upgrade = useApiMutation<{ security_only?: boolean; packages?: string[]; full?: boolean; confirm_remove?: string[] }, JobResponse>({
     url: `${ADMIN}/updates/upgrade`,
     onSuccess: (r, v) => {
       refreshAll();
       setJob({
         id: r.job.id,
-        title: v.packages ? { id: 'Memasang pembaruan terpilih', en: 'Installing selected updates' } : v.security_only ? { id: 'Memasang pembaruan keamanan', en: 'Installing security updates' } : { id: 'Memasang semua pembaruan', en: 'Installing all updates' },
+        title: v.full ? { id: 'Memasang pembaruan penuh', en: 'Installing full upgrade' } : v.packages ? { id: 'Memasang pembaruan terpilih', en: 'Installing selected updates' } : v.security_only ? { id: 'Memasang pembaruan keamanan', en: 'Installing security updates' } : { id: 'Memasang semua pembaruan', en: 'Installing all updates' },
       });
     },
   });
@@ -55,6 +55,22 @@ export default function Updates() {
       ),
       confirmLabel: t('Pasang sekarang', 'Install now'),
       onConfirm: () => upgrade.mutateAsync(securityOnly ? { security_only: true } : {}),
+    });
+  };
+
+  const fullUpgrade = async () => {
+    const f = d?.full_upgrade;
+    if (!d || !f) return;
+    await confirm({
+      title: t('Jalankan pembaruan penuh?', 'Run a full upgrade?'),
+      description: f.removes.length
+        ? t(
+            `Pembaruan penuh bisa menghapus paket. Akan dihapus: ${f.removes.join(', ')}. Pasang ${f.installs} paket tambahan yang saat ini tertahan. Pastikan paket tersebut tidak dipakai layanan Anda.`,
+            `A full upgrade can remove packages. To be removed: ${f.removes.join(', ')}. It also installs ${f.installs} packages that are currently kept back. Make sure your services do not need them.`,
+          )
+        : t(`Memasang ${f.installs} paket yang saat ini tertahan. Tidak ada paket yang dihapus.`, `Installs ${f.installs} packages that are currently kept back. Nothing is removed.`),
+      confirmLabel: t('Jalankan pembaruan penuh', 'Run full upgrade'),
+      onConfirm: () => upgrade.mutateAsync({ full: true, confirm_remove: f.removes }),
     });
   };
 
@@ -102,6 +118,32 @@ export default function Updates() {
           {t('Tombol pembaruan dinonaktifkan sampai proses selesai.', 'Update buttons are disabled until it finishes.')}
         </Alert>
       )}
+      {d && (d.kept_back.length > 0 || d.phased.length > 0) && (
+        <div className="grid gap-4">
+          {d.kept_back.length > 0 && (
+            <Alert
+              tone="warning"
+              title={t(`${d.kept_back.length} paket tertahan (tidak ikut dipasang)`, `${d.kept_back.length} packages kept back (not installed)`)}
+              action={d.full_upgrade ? <Button size="sm" variant="outline" disabled={!!d.busy_job} onClick={() => void fullUpgrade()}>{t('Pembaruan penuh…', 'Full upgrade…')}</Button> : undefined}
+            >
+              {t(
+                'Pembaruan ini butuh paket baru atau penghapusan paket, jadi "Pasang semua" tidak menyentuhnya. Pembaruan penuh adalah tindakan terpisah dan meminta konfirmasi.',
+                'These updates need new dependencies or removals, so "Install all" leaves them alone. A full upgrade is a separate action and asks for confirmation.',
+              )}
+              <span className="mt-1 block font-mono text-xs">{d.kept_back.join(', ')}</span>
+            </Alert>
+          )}
+          {d.phased.length > 0 && (
+            <Alert tone="info" title={t(`${d.phased.length} paket ditunda oleh Ubuntu (bertahap)`, `${d.phased.length} packages deferred by Ubuntu (phased)`)}>
+              {t(
+                'Ubuntu merilis pembaruan ini bertahap ke sebagian server dulu. Pembaruan akan muncul sendiri saat giliran server ini tiba.',
+                'Ubuntu is rolling these updates out to a few servers at a time. They will appear on their own when the rollout reaches this server.',
+              )}
+              <span className="mt-1 block font-mono text-xs">{d.phased.join(', ')}</span>
+            </Alert>
+          )}
+        </div>
+      )}
       {d?.reboot_required && (
         <Alert tone="warning" title={t('Server perlu dimulai ulang', 'The server needs a restart')} action={<Button size="sm" variant="outline" to={adminPath('server')}>{t('Buka informasi server', 'Open server info')}</Button>}>
           {t('Pembaruan yang sudah dipasang baru aktif setelah restart.', 'Updates already installed only take effect after a restart.')}
@@ -109,7 +151,7 @@ export default function Updates() {
         </Alert>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={ArrowUpCircle} label={t('Pembaruan tersedia', 'Updates available')} value={d?.counts.total ?? '…'} tone={d && d.counts.total ? 'warning' : 'success'} loading={q.isLoading} />
+        <StatCard icon={ArrowUpCircle} label={t('Akan dipasang', 'Will be installed')} value={d?.counts.total ?? '…'} tone={d && d.counts.total ? 'warning' : 'success'} loading={q.isLoading} />
         <StatCard icon={ShieldAlert} label={t('Pembaruan keamanan', 'Security updates')} value={d?.counts.security ?? '…'} tone={d && d.counts.security ? 'danger' : 'success'} loading={q.isLoading} />
         <StatCard icon={RefreshCw} label={t('Terakhir diperiksa', 'Last checked')} value={d?.checked_at ? formatRelative(d.checked_at) : t('Belum pernah', 'Never')} hint={d?.checked_at ? formatDateTime(d.checked_at) : undefined} tone="neutral" loading={q.isLoading} />
         <Card>

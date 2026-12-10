@@ -9,6 +9,7 @@ import { defineModule, readSchema } from '../../core/modules.ts';
 import { run } from '../../core/db.ts';
 import { registerPoolContributor } from '../../core/webserver.ts';
 import { sys } from '../../core/system.ts';
+import { healPhpOrphans } from './heal.ts';
 import { adoptExternalVersions, applyPools, demoteMissingVersions, refreshVersion } from './host.ts';
 import { phpJobs } from './jobs.ts';
 import { poolFpmLines, poolIniLines } from './ini.ts';
@@ -91,6 +92,7 @@ export default defineModule({
           }
         }
         syncServerSettings();
+        await healPhpOrphans().catch((err) => console.error('[php] orphan heal failed', err));
       },
     },
   ],

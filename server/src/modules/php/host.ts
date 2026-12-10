@@ -13,6 +13,14 @@ import { BASE_PACKAGES, extensionOf, extensionsFor, formatPhpM, parsePhpM, PHP_R
 import { renderGlobalIni, type IniMap } from './ini.ts';
 import { getVersion, upsertVersion } from './state.ts';
 
+/**
+ * dpkg ${db:Status-Abbrev}: desired action (u/i/h/r/p), then package state. 'hi' (held) is as installed as 'ii';
+ * W/t (triggers awaited/pending) are installed too.
+ */
+export const dpkgInstalled = (abbrev: string | undefined): boolean => /^.[iWt]/.test(abbrev ?? '');
+/** Definitely not installed: state n (not-installed) or c (only config files left). */
+export const dpkgGone = (abbrev: string | undefined): boolean => /^.[nc]/.test(abbrev ?? '');
+
 export const PPA = 'ppa:ondrej/php';
 const APT_ENV = { DEBIAN_FRONTEND: 'noninteractive', NEEDRESTART_MODE: 'a', LC_ALL: 'C.UTF-8' };
 const APT_OPTS = ['-y', '-o', 'Dpkg::Options::=--force-confdef', '-o', 'Dpkg::Options::=--force-confold'];
@@ -66,7 +74,7 @@ async function detectPackages(version: string): Promise<string[]> {
   const keys: string[] = [];
   for (const line of res.stdout.split('\n')) {
     const [name, status] = line.split('\t');
-    if (!name || !status?.startsWith('ii')) continue;
+    if (!name || !dpkgInstalled(status)) continue;
     const key = name.slice(`php${version}-`.length);
     if (key && !(BASE_PACKAGES as readonly string[]).includes(key)) keys.push(key);
   }
@@ -97,7 +105,7 @@ export async function adoptExternalVersions(): Promise<string[]> {
     const cur = getVersion(r.version);
     if (cur && cur.row.status !== 'available' && cur.row.status !== 'failed') continue;
     const res = await sys.exec('dpkg-query', ['-W', '-f', '${db:Status-Abbrev}', `php${r.version}-fpm`], { allowFail: true });
-    if (res.code === 0 && res.stdout.trim().startsWith('ii')) {
+    if (res.code === 0 && dpkgInstalled(res.stdout.trim())) {
       upsertVersion(r.version, { status: 'installed', last_error: null, installed_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
       adopted.push(r.version);
     }
@@ -117,7 +125,8 @@ export async function demoteMissingVersions(): Promise<string[]> {
   const missing: string[] = [];
   for (const r of rows) {
     const res = await sys.exec('dpkg-query', ['-W', '-f', '${db:Status-Abbrev}', `php${r.version}-fpm`], { allowFail: true });
-    const absent = res.code === 1 || (res.code === 0 && !res.stdout.trim().startsWith('ii'));
+    // only a definite answer demotes: held ('hi'), half-configured or unpacking packages (apt running) still count as present
+    const absent = res.code === 1 || (res.code === 0 && dpkgGone(res.stdout.trim()));
     if (absent) missing.push(r.version);
   }
   if (!missing.length || missing.length >= rows.length) return [];

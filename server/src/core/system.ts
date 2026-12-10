@@ -512,6 +512,29 @@ export const sys = {
     }
   },
 
+  /**
+   * The last `maxBytes` of a regular file plus its full size (null when missing or not a regular file). In a tenant tree
+   * (N17) the read goes through a verified handle, so stat and read reach the same inode and a final link is refused.
+   */
+  async readFileTail(p: string, maxBytes: number): Promise<{ text: string; size: number } | null> {
+    let fh: Handle | null = null;
+    try {
+      const target = realPath(p);
+      const home = tenantHomeOf(target);
+      fh = home ? await openInHome(target, home, fsc.O_RDONLY) : await fs.open(target, 'r');
+      const st = await fh.stat();
+      if (!st.isFile()) return null;
+      const len = Math.max(0, Math.min(st.size, maxBytes));
+      const buf = Buffer.alloc(len);
+      const { bytesRead } = await fh.read(buf, 0, len, st.size - len);
+      return { text: buf.subarray(0, bytesRead).toString('utf8'), size: st.size };
+    } catch {
+      return null;
+    } finally {
+      await fh?.close().catch(() => {});
+    }
+  },
+
   /** Names in a folder; in a tenant tree (N17) a link out of the account home reads as missing ([]). */
   async readDir(p: string): Promise<string[]> {
     try {

@@ -11,9 +11,10 @@ Type=simple
 # The panel provisions users, services and files itself, so it must run as root (KP_MODE=linux).
 User=root
 Group=root
-# /run/krevia holds the panel socket; the panel narrows it to root + the nginx group (0750) when it starts
-RuntimeDirectory=krevia
-RuntimeDirectoryMode=0750
+# /run/krevia holds the panel socket. It is made root + the nginx group, setgid (2750), BEFORE the panel starts and kept
+# across restarts: systemd's RuntimeDirectory= recreated it root:root on every start, so nginx got "Permission denied"
+# (a 502 instead of a short refused connection) until the panel had fixed the folder. "$$" is a literal $ for the shell.
+ExecStartPre=/bin/sh -c 'exec install -d -o root -g "$${KP_SOCKET_GROUP:-www-data}" -m 2750 /run/krevia'
 WorkingDirectory=/opt/krevia-panel
 EnvironmentFile=/etc/krevia/krevia.env
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

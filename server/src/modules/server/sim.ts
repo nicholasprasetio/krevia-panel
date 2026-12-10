@@ -15,9 +15,11 @@ export interface SimState {
   extra: string[];
   /** packages removed through the panel (sim) */
   removed: string[];
+  /** a full upgrade (dist-upgrade) was run: the kept-back packages are installed */
+  full_upgraded: boolean;
 }
 
-registerSettingDefaults<SimState>('server_sim', { boot_at: null, reboot_required: false, reboot_pkgs: [], upgraded: {}, extra: [], removed: [] });
+registerSettingDefaults<SimState>('server_sim', { boot_at: null, reboot_required: false, reboot_pkgs: [], upgraded: {}, extra: [], removed: [], full_upgraded: false });
 
 export function simState(): SimState {
   const s = getSetting<SimState>('server_sim');
@@ -144,10 +146,25 @@ export function simInstalledPackages(): { name: string; version: string; arch: s
   return base.sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
+/** Simulated packages that stay kept back until a full upgrade, and one phased (gradual rollout) update. */
+export const SIM_KEPT_BACK = ['libgbm1', 'mesa-vulkan-drivers'];
+export const SIM_PHASED = ['tmux'];
+
+export function simFullRemovals(): string[] {
+  return simState().full_upgraded ? [] : ['libgbm-legacy'];
+}
+
+function simPlanNotes(): string[] {
+  const out = ['The following upgrades have been deferred due to phasing:', `  ${SIM_PHASED.join(' ')}`];
+  if (!simState().full_upgraded) out.push('The following packages have been kept back:', `  ${SIM_KEPT_BACK.join(' ')}`);
+  return out;
+}
+
 /** `apt-get -s upgrade` output for the pending simulated upgrades. */
 export function simAptSimulate(): string {
   const up = simState().upgraded;
   const lines = ['Reading package lists...', 'Building dependency tree...', 'Reading state information...', 'Calculating upgrade...'];
+  lines.push(...simPlanNotes());
   const current = new Map(SIM_PACKAGES.map((p) => [p[0], p[1]]));
   for (const [name, cand, security] of SIM_UPGRADES) {
     if (up[name] === cand) continue;

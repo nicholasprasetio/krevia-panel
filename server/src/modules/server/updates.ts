@@ -9,7 +9,7 @@ import { allowCommands, sys } from '../../core/system.ts';
 import { sqlDate } from '../../core/util.ts';
 import { m, tail } from './common.ts';
 import { rebootRequired } from './host.ts';
-import { simAptSimulate, simInstalledPackages, simPatch, simState } from './sim.ts';
+import { simAptSimulate, simFullRemovals, simInstalledPackages, simPatch, simState } from './sim.ts';
 
 allowCommands(['apt-get', 'apt-cache', 'dpkg-query', 'dpkg']);
 
@@ -45,25 +45,71 @@ export function parseRemv(text: string): string[] {
   return text.split('\n').map((l) => /^Remv (\S+)/.exec(l)?.[1]).filter((x): x is string => !!x);
 }
 
-let upgradableCache: { at: number; list: Upgradable[] } | null = null;
+/** Names listed under an apt summary heading ("The following packages have been kept back:" ...), indented by 2 spaces. */
+export function parseAptSection(text: string, heading: RegExp): string[] {
+  const out: string[] = [];
+  let on = false;
+  for (const line of text.split('\n')) {
+    if (heading.test(line)) { on = true; continue; }
+    if (!on) continue;
+    if (/^ {2}\S/.test(line)) out.push(...line.trim().split(/\s+/));
+    else on = false;
+  }
+  return out;
+}
+
+/** Packages apt keeps back: they need new dependencies or removals that this kind of upgrade never does. */
+export const parseKeptBack = (text: string) => parseAptSection(text, /^The following packages have been kept back:/);
+/** Packages Ubuntu is rolling out gradually (phased updates): apt skips them until the rollout reaches this machine. */
+export const parsePhased = (text: string) => parseAptSection(text, /^The following upgrades have been deferred due to phasing:/);
+
+export interface AptPlan {
+  /** what the panel's upgrade action installs (`apt-get --with-new-pkgs upgrade`) */
+  list: Upgradable[];
+  /** still kept back by that action (needs removals or conflicts) */
+  kept_back: string[];
+  /** deferred by Ubuntu phased updates */
+  phased: string[];
+  /** a full upgrade (`dist-upgrade`) would install more: what it would remove and add. null when there is nothing kept back. */
+  full: { installs: number; removes: string[] } | null;
+}
+
+let planCache: { at: number; plan: AptPlan } | null = null;
 const UPGRADABLE_TTL_MS = 30_000;
 
 /** Forget the cached dry run (after apt jobs). */
 export function invalidateUpgradable() {
-  upgradableCache = null;
+  planCache = null;
 }
+
+const SIM_FULL = (plan: AptPlan) => ({ installs: plan.kept_back.length, removes: simFullRemovals() });
 
 /**
  * Dry run of `apt-get upgrade --with-new-pkgs` (what `apt upgrade` does): new dependencies such as a new kernel ABI
- * package are allowed, removals never are. Cached for 30 s so list pages do not spawn apt on every request.
+ * package are allowed, removals never are. The panel's "Install all" runs exactly this, so its `Inst` lines are the
+ * count shown as "will be updated". Cached for 30 s so list pages do not spawn apt on every request.
  */
-export async function listUpgradable(): Promise<Upgradable[]> {
-  if (upgradableCache && Date.now() - upgradableCache.at < UPGRADABLE_TTL_MS) return upgradableCache.list;
+export async function aptPlan(): Promise<AptPlan> {
+  if (planCache && Date.now() - planCache.at < UPGRADABLE_TTL_MS) return planCache.plan;
   const r = await sys.exec('apt-get', ['-s', '-o', 'Debug::NoLocking=1', '--with-new-pkgs', 'upgrade'], { allowFail: true, timeoutMs: 60_000, env: APT_ENV, simulate: () => ({ stdout: simAptSimulate() }) });
-  if (r.code !== 0) return [];
-  const list = parseInst(r.stdout);
-  upgradableCache = { at: Date.now(), list };
-  return list;
+  if (r.code !== 0) return { list: [], kept_back: [], phased: [], full: null };
+  const plan: AptPlan = { list: parseInst(r.stdout), kept_back: parseKeptBack(r.stdout), phased: parsePhased(r.stdout), full: null };
+  if (plan.kept_back.length) {
+    if (sys.isSim) plan.full = SIM_FULL(plan);
+    else {
+      const f = await sys.exec('apt-get', ['-s', '-o', 'Debug::NoLocking=1', 'dist-upgrade'], { allowFail: true, timeoutMs: 60_000, env: APT_ENV });
+      if (f.code === 0) {
+        const have = new Set(plan.list.map((p) => p.name));
+        plan.full = { installs: parseInst(f.stdout).filter((p) => !have.has(p.name)).length, removes: parseRemv(f.stdout).sort() };
+      }
+    }
+  }
+  planCache = { at: Date.now(), plan };
+  return plan;
+}
+
+export async function listUpgradable(): Promise<Upgradable[]> {
+  return (await aptPlan()).list;
 }
 
 export function activeAptJob(): { id: number; type: string; status: string } | undefined {
@@ -103,14 +149,26 @@ async function checkedAt(): Promise<string | null> {
 }
 
 export async function updatesOverview() {
-  const list = await listUpgradable();
+  const plan = await aptPlan();
+  const list = plan.list;
   const reboot = await rebootRequired();
   const busy = activeAptJob();
   const last = get<any>(`SELECT id, type, status, created_at, finished_at FROM jobs WHERE type = 'server.apt_update' ORDER BY id DESC LIMIT 1`);
   return {
     checked_at: await checkedAt(),
     upgradable: list,
-    counts: { total: list.length, security: list.filter((p) => p.security).length },
+    counts: {
+      /** packages the "Install all" action installs: upgrades plus new dependencies */
+      total: list.length,
+      security: list.filter((p) => p.security).length,
+      upgrades: list.filter((p) => !p.new).length,
+      new_deps: list.filter((p) => p.new).length,
+      kept_back: plan.kept_back.length,
+      phased: plan.phased.length,
+    },
+    kept_back: plan.kept_back,
+    phased: plan.phased,
+    full_upgrade: plan.full,
     reboot_required: reboot.required,
     reboot_packages: reboot.packages,
     auto_security_updates: await autoUpdatesEnabled(),
@@ -144,7 +202,7 @@ export async function installedPackages(): Promise<PackageInfo[]> {
   const out: PackageInfo[] = [];
   for (const line of r.stdout.split('\n')) {
     const [name, version, arch, status, summary] = line.split('\t');
-    if (name && status?.startsWith('ii')) out.push({ name, version, arch, summary: summary ?? '' });
+    if (name && /^.[iWt]/.test(status ?? '')) out.push({ name, version, arch, summary: summary ?? '' });
   }
   return out;
 }
@@ -333,21 +391,34 @@ export const jobHandlers = {
     return { upgradable: list.length, security };
   },
 
-  'server.apt_upgrade': async (ctx: JobContext<{ security_only?: boolean; packages?: string[] }>) => {
-    const { security_only, packages } = ctx.payload;
+  'server.apt_upgrade': async (ctx: JobContext<{ security_only?: boolean; packages?: string[]; full?: boolean; confirm_remove?: string[] }>) => {
+    const { security_only, packages, full, confirm_remove } = ctx.payload;
     ctx.progress(3, 'Menyiapkan daftar pembaruan…');
+    if (full) {
+      // Full upgrade: re-check the removals the admin confirmed against a fresh dry run, never remove anything else.
+      invalidateUpgradable();
+      const plan = await aptPlan();
+      const removes = plan.full?.removes ?? [];
+      if (removes.some(isProtected)) {
+        throw new Error(`Pembaruan penuh akan menghapus paket inti panel (${removes.filter(isProtected).join(', ')}). / A full upgrade would remove core panel packages (${removes.filter(isProtected).join(', ')}).`);
+      }
+      if (removes.join(' ') !== [...(confirm_remove ?? [])].sort().join(' ')) {
+        throw new Error('Daftar paket yang akan dihapus berubah sejak dikonfirmasi. Muat ulang halaman dan konfirmasi lagi. / The list of packages to remove changed since you confirmed it. Reload the page and confirm again.');
+      }
+    }
     const pending = (await listUpgradable()).filter((p) => !p.new);
     let targets = pending;
     if (packages?.length) targets = pending.filter((p) => packages.includes(p.name));
     else if (security_only) targets = pending.filter((p) => p.security);
-    if (!targets.length) {
+    if (!targets.length && !full) {
       ctx.log('Tidak ada paket yang perlu diperbarui.');
       return { upgraded: 0, reboot_required: (await rebootRequired()).required };
     }
-    ctx.log(`${targets.length} paket akan diperbarui: ${targets.map((p) => p.name).join(', ').slice(0, 600)}`);
+    // a full upgrade also installs the kept-back packages, which never appear in the --with-new-pkgs Inst list
+    ctx.log(`${targets.length} paket akan diperbarui${full ? ' (ditambah paket yang tertahan)' : ''}: ${targets.map((p) => p.name).join(', ').slice(0, 600)}`);
     ctx.progress(10, `Memperbarui ${targets.length} paket…`);
     const subset = !!packages?.length || !!security_only;
-    const args = subset ? ['-y', ...DPKG_OPTS, '--no-remove', 'install', '--only-upgrade', '--', ...targets.map((p) => p.name)] : ['-y', ...DPKG_OPTS, '--with-new-pkgs', 'upgrade'];
+    const args = full ? ['-y', ...DPKG_OPTS, 'dist-upgrade'] : subset ? ['-y', ...DPKG_OPTS, '--no-remove', 'install', '--only-upgrade', '--', ...targets.map((p) => p.name)] : ['-y', ...DPKG_OPTS, '--with-new-pkgs', 'upgrade'];
     const simOut = [...targets.map((p) => `Unpacking ${p.name} (${p.candidate}) over (${p.current}) ...`), ...targets.map((p) => `Setting up ${p.name} (${p.candidate}) ...`)].join('\n');
     const code = await streamExec(ctx, 'apt-get', args, simOut);
     invalidateUpgradable();
@@ -359,6 +430,7 @@ export const jobHandlers = {
       const needsReboot = targets.some((p) => /^(linux-image|libc6|systemd)/.test(p.name));
       simPatch({
         upgraded,
+        full_upgraded: st.full_upgraded || !!full,
         reboot_required: st.reboot_required || needsReboot,
         reboot_pkgs: needsReboot ? [...new Set([...st.reboot_pkgs, 'linux-image-7.0.0-15-generic'])] : st.reboot_pkgs,
       });

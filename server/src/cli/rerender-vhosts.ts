@@ -13,6 +13,7 @@
 import './require-server-env.ts';
 import { buildApp } from '../app.ts';
 import { all } from '../core/db.ts';
+import { healPhpOrphans } from '../modules/php/heal.ts';
 import { rebuildAccount } from '../core/webserver.ts';
 
 function arg(name: string): string | undefined {
@@ -29,6 +30,14 @@ async function main() {
     ...(only ? [only] : []),
   );
   let failed = 0;
+  if (!dry) {
+    // accounts on a PHP version that is not installed move to the default one first; the loop below renders them
+    try {
+      for (const r of await healPhpOrphans({ render: false, username: only ?? undefined })) console.log(`php: ${r.username} ${r.scope} ${r.from} -> ${r.to} (not installed / tidak terpasang)`);
+    } catch (err) {
+      console.error(`php orphan heal failed: ${String((err as Error)?.message ?? err).slice(0, 200)}`);
+    }
+  }
   for (const a of accounts) {
     if (dry) {
       console.log(`would re-render ${a.username}`);

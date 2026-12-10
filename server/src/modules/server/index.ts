@@ -31,7 +31,7 @@ import { SERVICE_ACTIONS, listServices, runServiceAction, serviceStatus, watchSe
 import { ensureAllSimLogs, simPatch } from './sim.ts';
 import {
   PKG_NAME, assertInstallable, assertNoAptJob, assertRemovable, autoUpdatesEnabled, installedPackages, isProtected, jobHandlers,
-  listUpgradable, setAutoUpdates, updateHistory, updatesOverview,
+  aptPlan, listUpgradable, setAutoUpdates, updateHistory, updatesOverview,
 } from './updates.ts';
 import type { FastifyRequest } from 'fastify';
 
@@ -407,13 +407,25 @@ export default defineModule({
     app.post('/admin/server/updates/upgrade', async (req, reply) => {
       const user = superAdmin(req);
       const body = parse(
-        z.object({ security_only: zBool.optional(), packages: z.array(z.string().regex(PKG_NAME)).min(1).max(200).optional() }),
+        z.object({ security_only: zBool.optional(), packages: z.array(z.string().regex(PKG_NAME)).min(1).max(200).optional(), full: zBool.optional(), confirm_remove: z.array(z.string().regex(PKG_NAME)).max(500).optional() }),
         req.body ?? {},
         req,
       );
       assertNoAptJob();
-      const pending = await listUpgradable();
-      if (body.packages) {
+      const plan = await aptPlan();
+      const pending = plan.list;
+      if (boolOf(body.full)) {
+        // Full upgrade (dist-upgrade) may remove packages: only as an explicit, separate action with the removal list confirmed.
+        if (body.packages || boolOf(body.security_only)) fieldError(req, 'full', m('Pembaruan penuh tidak bisa digabung dengan opsi lain.', 'A full upgrade cannot be combined with other options.'));
+        if (!plan.full) throw conflict(m('Tidak ada paket tertahan, pembaruan penuh tidak diperlukan.', 'Nothing is kept back, a full upgrade is not needed.'));
+        const blocked = plan.full.removes.filter(isProtected);
+        if (blocked.length) {
+          throw conflict(m(`Pembaruan penuh akan menghapus paket inti panel (${blocked.join(', ')}). Selesaikan lewat terminal server.`, `A full upgrade would remove core panel packages (${blocked.join(', ')}). Resolve it from the server terminal.`));
+        }
+        if (plan.full.removes.join(' ') !== [...(body.confirm_remove ?? [])].sort().join(' ')) {
+          fieldError(req, 'confirm_remove', m(`Konfirmasi daftar paket yang akan dihapus: ${plan.full.removes.join(', ') || '(tidak ada)'}`, `Confirm the list of packages to be removed: ${plan.full.removes.join(', ') || '(none)'}`));
+        }
+      } else if (body.packages) {
         const names = new Set(pending.map((p) => p.name));
         const unknown = body.packages.filter((p) => !names.has(p));
         if (unknown.length) fieldError(req, 'packages', m(`Paket tidak punya pembaruan: ${unknown.join(', ')}`, `No update available for: ${unknown.join(', ')}`));
@@ -421,8 +433,8 @@ export default defineModule({
         throw conflict(m('Tidak ada pembaruan yang perlu dipasang. Jalankan "Periksa pembaruan" untuk menyegarkan daftar.', 'There is nothing to update. Run "Check for updates" to refresh the list.'));
       }
       assertNoAptJob(); // re-check: the awaits above may have let another apt job in
-      const id = enqueue('server.apt_upgrade', { security_only: boolOf(body.security_only), packages: body.packages }, { title: boolOf(body.security_only) ? 'Pasang pembaruan keamanan' : body.packages ? 'Pasang pembaruan terpilih' : 'Pasang semua pembaruan sistem', userId: user.id });
-      audit(req, 'server.updates_upgrade', { details: { job: id, security_only: boolOf(body.security_only), packages: body.packages } });
+      const id = enqueue('server.apt_upgrade', { security_only: boolOf(body.security_only), packages: body.packages, full: boolOf(body.full), confirm_remove: body.confirm_remove }, { title: boolOf(body.full) ? 'Pembaruan penuh sistem' : boolOf(body.security_only) ? 'Pasang pembaruan keamanan' : body.packages ? 'Pasang pembaruan terpilih' : 'Pasang semua pembaruan sistem', userId: user.id });
+      audit(req, 'server.updates_upgrade', { details: { job: id, security_only: boolOf(body.security_only), packages: body.packages, full: boolOf(body.full), confirm_remove: body.confirm_remove } });
       reply.code(202);
       return jobResponse(id);
     });

@@ -255,23 +255,8 @@ export async function userRename(account: AccountRow, from: string, to: string) 
 /** Read a text file of the account; refuses symlinks leaving the home. Reads at most the last `maxBytes`. */
 export async function userReadFile(account: AccountRow, file: string, maxBytes = 1024 * 1024): Promise<{ text: string; size: number } | null> {
   assertInsideHome(account, file);
-  const real = sys.path(file);
-  let st: fs.Stats;
-  try {
-    st = fs.statSync(real);
-  } catch {
-    return null;
-  }
-  if (!st.isFile()) return null;
-  const len = Math.min(st.size, maxBytes);
-  const buf = Buffer.alloc(len);
-  const fd = fs.openSync(real, 'r');
-  try {
-    fs.readSync(fd, buf, 0, len, st.size - len);
-  } finally {
-    fs.closeSync(fd);
-  }
-  return { text: buf.toString('utf8'), size: st.size };
+  // one verified handle for stat and read (N17): the tenant cannot swap in a link between the check and the open
+  return sys.readFileTail(file, maxBytes);
 }
 
 export async function nonEmptyEntries(dir: string): Promise<string[]> {

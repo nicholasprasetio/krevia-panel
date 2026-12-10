@@ -1031,7 +1031,11 @@ export default defineModule({
     'ssl.autossl': async (ctx) => {
       const p = ctx.payload as { accountId: number; domainIds?: number[]; force?: boolean; replaceCustom?: boolean; source?: 'user' | 'admin' | 'event'; userId?: number | null };
       const account = get<AccountRow>('SELECT * FROM accounts WHERE id = ?', p.accountId);
-      if (!account) throw new Error('Akun tidak ditemukan.');
+      if (!account) {
+        // the account was deleted after the job was queued (for example the smoke test's temporary account): nothing to do
+        ctx.progress(100, 'Akun sudah dihapus, AutoSSL dilewati. / The account was deleted, AutoSSL skipped.');
+        return { summary: { issued: 0, renewed: 0, skipped: 0, failed: 0 }, results: [], accountDeleted: true };
+      }
       const blocked = autosslBlockedReason(account);
       if (blocked) throw new Error(pickMsg(blocked, 'id'));
       ctx.progress(2, 'Memeriksa DNS dan menghubungi penyedia sertifikat…');

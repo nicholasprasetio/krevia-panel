@@ -65,16 +65,13 @@ Kunci privat dan password tidak pernah dikirim lewat chat.
 Syarat: batch perbaikan yang sedang berjalan selesai, lolos suite + KreviaTest, dan Anda menyetujui commit.
 
 ```bash
-# di laptop, dari folder repo
-git bundle create krevia.bundle main
-scp krevia.bundle krevia-vps:/root/
 # di VPS
 apt-get update && apt-get install -y git
-git clone /root/krevia.bundle /root/krevia-panel
+git clone -b main https://github.com/nicholasprasetio/krevia-panel.git /root/krevia-panel
 ```
 
-Repo tidak punya remote, jadi kode dikirim sebagai bundle git. Folder kerja `/root/krevia-panel` bukan folder pemasangan
-(`/opt/krevia-panel`).
+Kode diambil dari repo publik di GitHub. Folder kerja `/root/krevia-panel` bukan folder pemasangan (`/opt/krevia-panel`).
+Cadangan tanpa GitHub: `git bundle create krevia.bundle main`, salin ke VPS dengan `scp`, lalu `git clone -b main /root/krevia.bundle /root/krevia-panel`.
 
 ## Fase E. Instalasi (Claude)
 
@@ -156,10 +153,10 @@ record A ke `IP_VPS` di DNS mereka sendiri.
 ## Update rilis berikutnya
 
 ```bash
-# laptop
-git bundle create krevia.bundle main && scp krevia.bundle krevia-vps:/root/
+# laptop: push perubahan ke GitHub
+git push origin main
 # VPS
-cd /root/krevia-panel && git pull /root/krevia.bundle main
+cd /root/krevia-panel && git pull origin main
 sudo bash deploy/update.sh
 ```
 

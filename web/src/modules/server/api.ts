@@ -78,7 +78,13 @@ export interface AptJobRef {
 export interface UpdatesResponse {
   checked_at: string | null;
   upgradable: UpgradablePackage[];
-  counts: { total: number; security: number };
+  counts: { total: number; security: number; upgrades: number; new_deps: number; kept_back: number; phased: number };
+  /** packages apt keeps back (need removals or conflict), not installed by "Install all" */
+  kept_back: string[];
+  /** Ubuntu phased updates: skipped by apt until the gradual rollout reaches this server */
+  phased: string[];
+  /** what a full upgrade (dist-upgrade) adds; null when nothing is kept back */
+  full_upgrade: { installs: number; removes: string[] } | null;
   reboot_required: boolean;
   reboot_packages: string[];
   auto_security_updates: boolean;

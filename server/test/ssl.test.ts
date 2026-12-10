@@ -827,3 +827,32 @@ describe('ssl: demo seed', () => {
     assert.ok(res.body.items.some((i: any) => i.certificate?.simulated));
   });
 });
+
+describe('mail catch-all vhost', () => {
+  it('sends mail.* to webmail on the panel hostname and serves the mail hostname on 443', async () => {
+    const { catchallConf } = await import('../src/modules/ssl/services.ts');
+    const conf = catchallConf('panel.example.com', 'mail.panel.example.com');
+    assert.match(conf, /location \/ \{ return 301 https:\/\/panel\.example\.com\/webmail\/; \}/);
+    assert.match(conf, /include \/etc\/nginx\/snippets\/[^;]*acme[^;]*;/);
+    assert.match(conf, /server_name mail\.panel\.example\.com;\n\s+ssl_certificate\s+\/etc\/krevia\/ssl\/_service\/mail\/fullchain\.pem;/);
+    // no usable panel hostname (or one that would break the config): plain 404, no 443 block
+    for (const bad of ['', 'evil.com; return 200', 'panel.example.com\n}']) {
+      const c = catchallConf(bad, 'mail.example.com');
+      assert.match(c, /location \/ \{ return 404; \}/);
+      assert.doesNotMatch(c, /listen 443/);
+    }
+    assert.doesNotMatch(catchallConf('panel.example.com', 'panel.example.com'), /listen 443/);
+    // the mail hostname already served by the panel vhost on 443 gets no second block
+    assert.doesNotMatch(catchallConf('srv.example.com', 'panel.example.com', 'panel.example.com'), /listen 443/);
+  });
+});
+
+describe('AutoSSL job for a deleted account', () => {
+  it('finishes as done (nothing to do) instead of failing', async () => {
+    const jobs = await import('../src/core/jobs.ts');
+    const id = jobs.enqueue('ssl.autossl', { accountId: 987654, source: 'event' });
+    const job = await jobs.waitForJob(id, 30_000);
+    assert.equal(job.status, 'done', job.error ?? '');
+    assert.equal((job.result as any)?.accountDeleted, true);
+  });
+});

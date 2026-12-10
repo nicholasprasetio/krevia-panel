@@ -17,6 +17,7 @@ import {
   NGINX_ACME_SNIPPET,
   POSTFIX_SNI_MAP,
   SERVICE_ROOT,
+  serverSettings,
   serviceHostname,
   sslSettings,
 } from './settings.ts';
@@ -42,7 +43,19 @@ location ^~ /.well-known/acme-challenge/ {
 }
 `;
 
-const CATCHALL = `# Managed by Krevia Panel (modul SSL) — jangan diedit manual.
+const HOST_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+
+/**
+ * The mail.* catch-all vhost. Port 80 answers ACME challenges and mail-client auto-configuration; anything else is sent
+ * to webmail on the server hostname (the name the installer renders the webmail vhost for, with the panel certificate).
+ * The server's own mail hostname also gets a 443 block with the mail service certificate, so https://mail.<server>/
+ * opens webmail too, unless that name already has a 443 vhost (the webmail or panel hostname).
+ */
+export function catchallConf(webmailHost: string, mailHost: string, panelHost = webmailHost): string {
+  const panel = HOST_RE.test(webmailHost) ? webmailHost : '';
+  const mail = HOST_RE.test(mailHost) && mailHost !== panel && mailHost !== panelHost ? mailHost : '';
+  const root = panel ? `return 301 https://${panel}/webmail/;` : 'return 404;';
+  let conf = `# Managed by Krevia Panel (modul SSL) — jangan diedit manual.
 # Menjawab tantangan ACME untuk mail.<domain> dan sejenisnya yang tidak punya situs sendiri.
 server {
     listen 80;
@@ -67,9 +80,26 @@ server {
         proxy_set_header x-kp-client autodiscover;
         proxy_set_header Connection "";
     }
-    location / { return 404; }
+    location / { __ROOT__ }
+}
+`.replace('__ROOT__', root);
+  if (panel && mail) {
+    conf += `
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name ${mail};
+    ssl_certificate     ${serviceDir('mail')}/fullchain.pem;
+    ssl_certificate_key ${serviceDir('mail')}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    location / { ${root} }
 }
 `;
+  }
+  return conf;
+}
 
 async function nginxReload(): Promise<void> {
   const t = await sys.exec('nginx', ['-t'], { allowFail: true, simulate: () => ({ stderr: 'nginx: configuration file test is successful' }) });
@@ -84,9 +114,11 @@ export async function ensureAcmeWebroot(): Promise<void> {
   await sys.mkdir(`${ACME_WEBROOT}/.well-known/acme-challenge`, { mode: 0o755 });
   const prevSnippet = await sys.readFile(NGINX_ACME_SNIPPET);
   const prevCatch = await sys.readFile(NGINX_ACME_CATCHALL);
-  if (prevSnippet === SNIPPET && prevCatch === CATCHALL) return;
+  const s = sslSettings();
+  const catchall = catchallConf((serverSettings().hostname || serviceHostname('panel', s)).toLowerCase(), serviceHostname('mail', s), serviceHostname('panel', s));
+  if (prevSnippet === SNIPPET && prevCatch === catchall) return;
   await sys.writeFile(NGINX_ACME_SNIPPET, SNIPPET, { mode: 0o644, mkdir: true });
-  await sys.writeFile(NGINX_ACME_CATCHALL, CATCHALL, { mode: 0o644, mkdir: true });
+  await sys.writeFile(NGINX_ACME_CATCHALL, catchall, { mode: 0o644, mkdir: true });
   try {
     await nginxReload();
   } catch (err) {
@@ -100,8 +132,13 @@ export async function ensureAcmeWebroot(): Promise<void> {
 
 /** Apply a service certificate to the running service. */
 export async function applyService(service: ServiceName): Promise<void> {
+  // the catch-all names both hostnames and serves the mail certificate on 443: rewrite it (a no-op when unchanged) and reload nginx
+  if (sys.isLinux) await ensureAcmeWebroot().catch((err) => console.error('[ssl] mail catch-all vhost update failed:', err.message));
   if (service === 'panel') await nginxReload();
-  else await rebuildMailSni();
+  else {
+    await rebuildMailSni();
+    if (sys.isLinux) await nginxReload().catch((err) => console.error('[ssl] nginx reload after the mail certificate failed:', err.message));
+  }
 }
 
 // ------------------------------------------------------------------ status

@@ -7,7 +7,7 @@
  *
  * Call t()/tm() during render (not at module top level) so a language switch updates the text.
  */
-import { createContext, createElement, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, createElement, Fragment, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
 export type Locale = 'id' | 'en';
 export type Msg = { id: string; en: string };
@@ -91,13 +91,17 @@ export function useLocale(): Locale {
 
 const LocaleCtx = createContext<Locale>('id');
 
-/** Re-renders consumers on language change and keeps <html lang> in sync. */
+/**
+ * Re-renders the whole UI on a language change and keeps <html lang> in sync. Most components call t()/tm() without
+ * subscribing, and React skips a provider's unchanged `children`, so the subtree is keyed by locale: a switch remounts
+ * it (the query cache and the router live outside, so data and the current page are kept).
+ */
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const locale = useLocale();
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
-  return createElement(LocaleCtx.Provider, { value: locale }, children);
+  return createElement(LocaleCtx.Provider, { value: locale }, createElement(Fragment, { key: locale }, children));
 }
 
 export function useLocaleContext() {
