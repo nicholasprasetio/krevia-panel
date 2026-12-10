@@ -41,7 +41,7 @@ check "meta: mode=linux"                 "$([[ $(jq_ mode) == linux ]]; echo $?)
 # --- platform hardening: unix socket (A5), encoded API prefix (A14)
 SOCK=$(sed -n 's/^KP_SOCKET=//p' $ENV_FILE | tail -n 1); HOOKPORT=$(sed -n 's/^KP_PORT=//p' $ENV_FILE | tail -n 1)
 check "panel listens on a unix socket (KP_SOCKET)" "$([[ -n $SOCK && -S $SOCK ]]; echo $?)" "($SOCK)"
-check "socket directory is 0750 root:www-data" "$([[ $(stat -c '%a %U:%G' "$(dirname "${SOCK:-/nonexistent}")" 2>/dev/null) == '750 root:www-data' ]]; echo $?)" "($(stat -c '%a %U:%G' "$(dirname "${SOCK:-/nonexistent}")" 2>/dev/null))"
+check "socket directory is 2750 root:www-data (setgid)" "$([[ $(stat -c '%a %U:%G' "$(dirname "${SOCK:-/nonexistent}")" 2>/dev/null) == '2750 root:www-data' ]]; echo $?)" "($(stat -c '%a %U:%G' "$(dirname "${SOCK:-/nonexistent}")" 2>/dev/null))"
 check "socket is 0660 root:www-data" "$([[ $(stat -c '%a %U:%G' "${SOCK:-/nonexistent}" 2>/dev/null) == '660 root:www-data' ]]; echo $?)"
 check "no KP_HOST / KP_TRUST_PROXY in env file" "$(! grep -qE '^(KP_HOST|KP_TRUST_PROXY)=' $ENV_FILE; echo $?)"
 PANEL_PID=$(systemctl show -p MainPID --value krevia-panel)
