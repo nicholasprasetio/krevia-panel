@@ -19,7 +19,7 @@ export async function seedEmail(ctx: SeedContext): Promise<void> {
     { local: 'info', quota: 1024, usageMb: 188, messages: 402 },
     { local: 'pesanan', quota: 1024, usageMb: 342, messages: 977 },
     { local: 'sari', quota: 512, usageMb: 41, messages: 120 },
-  ], [['grosir', ['pesanan']], ['owner', ['sari.lestari@gmail.com']]])) || changed;
+  ], [['grosir', ['pesanan']], ['owner', ['sari.lestari@example.com']]])) || changed;
   changed = (await seedSmallAccount(ctx, byName('kreviazeta'), [
     { local: 'admin', quota: 2048, usageMb: 905, messages: 3311 },
     { local: 'finance', quota: 1024, usageMb: 266, messages: 689 },
@@ -95,7 +95,7 @@ async function seedMainAccount(ctx: SeedContext): Promise<boolean> {
     insert('email_forwarders', { account_id: account.id, domain_id: primary.id, domain: pd, local, address: `${local}@${pd}`, destinations: dests });
   fwd('support', [`cs@${pd}`, `admin@${pd}`]);
   fwd('order', [`penjualan@${pd}`]);
-  fwd('pemilik', ['budi.santoso@gmail.com']);
+  fwd('pemilik', ['budi.santoso@example.net']);
 
   insert('email_autoresponders', {
     account_id: account.id, mailbox_id: ids.get(`cs@${pd}`)!, enabled: 1, subject: 'Terima kasih telah menghubungi kami',
@@ -107,15 +107,15 @@ async function seedMainAccount(ctx: SeedContext): Promise<boolean> {
     insert('email_filters', { account_id: account.id, mailbox_id: ids.get(`${mailbox}@${pd}`)!, name, position, enabled: 1, match_mode: mode, conditions: conditions as never, actions: actions as never });
   addFilter('penjualan', 0, 'Pesanan masuk ke folder Pesanan', [{ field: 'subject', op: 'contains', value: 'pesanan' }, { field: 'subject', op: 'contains', value: 'order' }], [{ type: 'fileinto', value: 'Pesanan' }], 'any');
   addFilter('penjualan', 1, 'Newsletter ke folder Promosi', [{ field: 'header', header: 'List-Unsubscribe', op: 'matches', value: '*' }], [{ type: 'fileinto', value: 'Promosi' }, { type: 'markread' }]);
-  addFilter('keuangan', 0, 'Faktur dari pemasok', [{ field: 'from', op: 'ends', value: '@supplier.co.id' }, { field: 'subject', op: 'contains', value: 'faktur' }], [{ type: 'fileinto', value: 'Faktur' }]);
+  addFilter('keuangan', 0, 'Faktur dari pemasok', [{ field: 'from', op: 'ends', value: '@supplier.example' }, { field: 'subject', op: 'contains', value: 'faktur' }], [{ type: 'fileinto', value: 'Faktur' }]);
 
   const list = insert('email_lists', {
     account_id: account.id, domain_id: primary.id, domain: pd, local: 'pelanggan', address: `pelanggan@${pd}`, title: 'Info Pelanggan',
     description: 'Kabar produk dan promo bulanan untuk pelanggan setia.', owner_email: `admin@${pd}`, post_policy: 'owner', reply_to: 'list', subject_prefix: 'Pelanggan',
   });
   const members: [string, string][] = [
-    ['siti.rahma@gmail.com', 'Siti Rahma'], ['agus.wijaya@yahoo.co.id', 'Agus Wijaya'], ['dewi.lestari@outlook.com', 'Dewi Lestari'],
-    ['rudi.hartono@gmail.com', 'Rudi Hartono'], ['ani.kusuma@gmail.com', 'Ani Kusuma'], ['tokoberkah@gmail.com', 'Toko Berkah'],
+    ['siti.rahma@example.com', 'Siti Rahma'], ['agus.wijaya@example.net', 'Agus Wijaya'], ['dewi.puspitasari@example.org', 'Dewi Puspitasari'],
+    ['rudi.hermawan@example.com', 'Rudi Hermawan'], ['ani.kusuma@example.net', 'Ani Kusuma'], ['tokoberkah@example.org', 'Toko Berkah'],
   ];
   for (const [email, name] of members) insert('email_list_members', { list_id: list, email, name });
 

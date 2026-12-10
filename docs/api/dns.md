@@ -43,7 +43,7 @@ Auth: session cookie `kp_sid` (or bearer token); mutations need the `x-kp-client
 
 **Record**
 ```json
-{ "id": 31, "zone_id": 4, "name": "app", "fqdn": "app.warungkopi.id", "type": "A", "content": "103.150.10.77", "ttl": 300, "priority": null,
+{ "id": 31, "zone_id": 4, "name": "app", "fqdn": "app.warungkopi.id", "type": "A", "content": "203.0.113.77", "ttl": 300, "priority": null,
   "data": { "...": "structured parts of content, see below" },
   "managed_by": null, "managed_label": null, "editable": true, "created_at": "...", "updated_at": "..." }
 ```
@@ -105,14 +105,14 @@ Query: `name` (required; scheme/path stripped, IDN -> punycode, `_dmarc` style l
 ```json
 { "name": "warungkopi.id", "resolver": "google",
   "results": [ { "name": "warungkopi.id", "type": "A", "resolver": "google", "status": "ok|nodata|nxdomain|error",
-    "answers": [ { "value": "103.150.10.20", "ttl": 300 } ], "simulated": false, "source": "network|local|unavailable", "took_ms": 41, "message": null } ] }
+    "answers": [ { "value": "203.0.113.20", "ttl": 300 } ], "simulated": false, "source": "network|local|unavailable", "took_ms": 41, "message": null } ] }
 ```
 MX answers add `priority, exchange`; SOA adds `nsname, hostmaster, serial, refresh, retry, expire, minttl`; CAA adds `flags, tag, caa_value`; SRV adds `priority, weight, port, target`. `type=ALL` = A AAAA MX TXT NS CNAME SOA CAA.
 
 ### Ddns object
 ```json
 { "id": 1, "zone_id": 4, "zone": "warungkopi.id", "name": "kantor", "hostname": "kantor.warungkopi.id", "type": "A", "ttl": 60, "description": "Router kantor",
-  "enabled": true, "token_hint": "…a9f2", "last_ip": "36.80.1.2", "last_update_at": "...", "last_client_ip": "36.80.1.2", "update_count": 12, "created_at": "..." }
+  "enabled": true, "token_hint": "…a9f2", "last_ip": "198.51.100.12", "last_update_at": "...", "last_client_ip": "198.51.100.12", "update_count": 12, "created_at": "..." }
 ```
 
 ## Public Dynamic DNS endpoint (no session, no CSRF header)
@@ -200,4 +200,4 @@ The record is written with `managed_by='ddns'` (customers cannot edit it) and th
 - Lookup: names of zones hosted in the panel are answered from the DB (`source:"local"`, `simulated:true`); others try the real network and, if unreachable, return `status:"error"`, `source:"unavailable"`, `simulated:true` with an explanatory message (never 500).
 - Health: answers from the DB, foreign hosts resolve to a documentation IP; `simulated:true`.
 - DNSSEC: deterministic fake ECDSA P-256 key per zone so DS records look real; `bind_status` returns a sample text for staff.
-- Demo seed (`seed(ctx)`): zones for the domains of the first five demo accounts, extra records (CNAME toko, DMARC, Google verification TXT, CAA, SRV `_sip._tcp`, blog A; all six for `kreviademo`, three for the first domain of the others), one Dynamic DNS host `kantor.<first domain>` for `kreviademo` with its `managed_by='ddns'` A record (36.80.112.45, 37 updates; random token that is never shown, rotate it to get a usable URL), and one health history row per zone in the real report shape. Idempotent.
+- Demo seed (`seed(ctx)`): zones for the domains of the first five demo accounts, extra records (CNAME toko, DMARC, Google verification TXT, CAA, SRV `_sip._tcp`, blog A; all six for `kreviademo`, three for the first domain of the others), one Dynamic DNS host `kantor.<first domain>` for `kreviademo` with its `managed_by='ddns'` A record (198.51.100.45, 37 updates; random token that is never shown, rotate it to get a usable URL), and one health history row per zone in the real report shape. Idempotent.

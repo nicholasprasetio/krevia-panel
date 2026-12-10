@@ -12,7 +12,7 @@ const EXTRA: Record<string, (zone: string, ip: string) => RecordInput[]> = {
     { name: '_dmarc', type: 'TXT', content: `v=DMARC1; p=quarantine; rua=mailto:dmarc@${zone}; adkim=s; aspf=s`, ttl: 3600 },
     { name: '@', type: 'TXT', content: 'google-site-verification=Zm9yLWRlbW8tb25seS1kb25vdC11c2U', ttl: 3600 },
     { name: '@', type: 'CAA', content: '0 issuewild "letsencrypt.org"', ttl: 14400 },
-    { name: 'blog', type: 'A', content: '103.150.10.45', ttl: 3600 },
+    { name: 'blog', type: 'A', content: '203.0.113.45', ttl: 3600 },
     { name: '_sip._tcp', type: 'SRV', content: '10 5 5060 sip.' + zone + '.', ttl: 3600, priority: 10 },
   ],
 };
@@ -66,7 +66,7 @@ export async function seedDns(ctx: SeedContext) {
   if (zone && !get('SELECT id FROM dns_ddns WHERE account_id = ?', main.id) && !get("SELECT id FROM dns_records WHERE zone_id = ? AND name = 'kantor'", zone.id)) {
     // random token: never derivable from public data, never shown (the demo user rotates it to get a usable one)
     const token = TOKEN_PREFIX + randomToken(24);
-    const lastIp = '36.80.112.45';
+    const lastIp = '198.51.100.45';
     await addRecord(zone.id, { name: 'kantor', type: 'A', content: lastIp, ttl: 60, managed_by: 'ddns' }, { apply: false });
     await applyZone(zone.id);
     insert('dns_ddns', {

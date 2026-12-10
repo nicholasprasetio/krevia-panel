@@ -123,8 +123,8 @@ function AddHostDialog({ accountId, engine, open, onOpenChange, allowAny }: { ac
           error={form.errors.host}
           required
           hint={allowAny
-            ? t('Contoh: 203.0.113.7, 203.0.113.0/24, 192.168.%, db.kantor.id, atau % untuk semua.', 'Examples: 203.0.113.7, 203.0.113.0/24, 192.168.%, db.office.com, or % for any.')
-            : t('Contoh: 203.0.113.7, 203.0.113.0/24, 192.168.%, atau db.kantor.id.', 'Examples: 203.0.113.7, 203.0.113.0/24, 192.168.%, or db.office.com.')}
+            ? t('Contoh: 203.0.113.7, 203.0.113.0/24, 192.168.%, db.kantor.example, atau % untuk semua.', 'Examples: 203.0.113.7, 203.0.113.0/24, 192.168.%, db.office.example, or % for any.')
+            : t('Contoh: 203.0.113.7, 203.0.113.0/24, 192.168.%, atau db.kantor.example.', 'Examples: 203.0.113.7, 203.0.113.0/24, 192.168.%, or db.office.example.')}
         >
           <Input mono autoFocus placeholder="203.0.113.7" {...form.bind('host')} />
         </FormField>

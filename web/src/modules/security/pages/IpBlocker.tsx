@@ -101,8 +101,8 @@ function BlockDialog({ open, onOpenChange, base, onDone }: { open: boolean; onOp
       })}
     >
       <div className="grid gap-4">
-        <FormField label={t('Alamat IP', 'IP address')} error={form.errors.ip} required hint={t('Satu IP (203.0.113.7), rentang CIDR (203.0.113.0/24) atau rentang (203.0.113.1-203.0.113.50).', 'A single IP (203.0.113.7), a CIDR range (203.0.113.0/24) or a range (203.0.113.1-203.0.113.50).')}>
-          <Input mono autoFocus placeholder="203.0.113.7" {...form.bind('ip')} />
+        <FormField label={t('Alamat IP', 'IP address')} error={form.errors.ip} required hint={t('Satu IP (192.0.2.7), rentang CIDR (192.0.2.0/24) atau rentang (192.0.2.1-192.0.2.50).', 'A single IP (192.0.2.7), a CIDR range (192.0.2.0/24) or a range (192.0.2.1-192.0.2.50).')}>
+          <Input mono autoFocus placeholder="192.0.2.7" {...form.bind('ip')} />
         </FormField>
         <FormField label={t('Catatan', 'Note')} error={form.errors.note} optional>
           <Input maxLength={120} placeholder={t('Mis. bot scraper', 'e.g. scraper bot')} {...form.bind('note')} />

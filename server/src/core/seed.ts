@@ -3,8 +3,15 @@
  * (krevia-demo, krevia-beta, krevia-gamma, krevia-delta, krevia-epsilon, krevia-zeta).
  *
  *   node src/core/seed.ts            add demo data to an empty panel
- *   node src/core/seed.ts --reset    wipe the panel database + sandbox first (sim mode; linux needs --force)
+ *   node src/core/seed.ts --reset    wipe the panel database + sandbox first
  *   node src/core/seed.ts --no-modules   skip module seeds
+ *
+ * Simulation mode only. The demo users, hosting accounts and mailboxes get the passwords published in
+ * core/demo.ts, so on a real server (KP_MODE=linux) the command is always refused, with or without --reset.
+ * A server gets its first super admin from deploy/install.sh (server/src/cli/create-admin.ts).
+ * A database that a real server has used is refused too, whatever the mode of this process (core/server-marker.ts):
+ * `KP_DATA_DIR=/var/lib/krevia npm run seed` on a server would otherwise wipe the real customers. So is a database
+ * that cannot be checked (locked, corrupt): the check fails closed.
  *
  * Everything that touches the database is imported dynamically so --reset can delete the
  * database file before it is opened.
@@ -13,13 +20,40 @@ import { existsSync, rmSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { config } from '../config.ts';
 import type { SeedContext } from './modules.ts';
+import { checkServerDatabase } from './server-marker.ts';
 
 export interface SeedOptions {
   moduleSeeds?: boolean;
   quiet?: boolean;
 }
 
+export const LINUX_SEED_REFUSAL =
+  'Ditolak: data demo hanya untuk mode simulasi. Di server sungguhan (KP_MODE=linux) data demo membuat akun dengan kata sandi yang tertulis di kode.\n' +
+  'Refused: demo data is for simulation mode only. On a real server (KP_MODE=linux) it would create accounts with passwords published in the code.\n' +
+  'Super Admin pertama dibuat oleh deploy/install.sh (server/src/cli/create-admin.ts), lihat docs/INSTALL.md.';
+
+export const serverDatabaseRefusal = (path: string) =>
+  `Ditolak: database ${path} pernah dipakai server sungguhan (KP_MODE=linux) dan berisi data pelanggan nyata, jadi data demo dan --reset tidak dijalankan.\n` +
+  `Refused: database ${path} has been used by a real server (KP_MODE=linux) and holds real customer data, so demo data and --reset were not run.\n` +
+  'Jika ini memang salinan untuk pengembangan, hapus berkas itu sendiri lalu jalankan seed lagi.';
+
+export const uncheckedDatabaseRefusal = (path: string, error: string) =>
+  `Ditolak: database ${path} tidak bisa diperiksa (${error}), jadi tidak bisa dipastikan bukan database server sungguhan; data demo dan --reset tidak dijalankan.\n` +
+  `Refused: database ${path} could not be checked (${error}), so it cannot be ruled out that a real server uses it; demo data and --reset were not run.\n` +
+  'Jika panel sedang berhenti atau baru dinyalakan, coba lagi sebentar lagi. Jika ini salinan pengembangan yang rusak, hapus berkas itu sendiri lalu jalankan seed lagi.';
+
+/** Why demo data must not go into this panel's database, or null when it may. Checked before --reset deletes anything. */
+export function seedRefusal(): string | null {
+  if (config.mode === 'linux') return LINUX_SEED_REFUSAL;
+  const check = checkServerDatabase(config.dbPath);
+  if (!check.server) return null;
+  return check.reason === 'marker' ? serverDatabaseRefusal(config.dbPath) : uncheckedDatabaseRefusal(config.dbPath, check.error);
+}
+
 export async function seedDemo(opts: SeedOptions = {}): Promise<SeedContext> {
+  // Hard stop for every caller, not only the CLI below: demo credentials must never exist on a real server.
+  const refusal = seedRefusal();
+  if (refusal) throw new Error(refusal);
   const log = (msg: string) => {
     if (!opts.quiet) console.log(msg);
   };
@@ -45,7 +79,7 @@ export async function seedDemo(opts: SeedOptions = {}): Promise<SeedContext> {
   const cred = (role: string) => DEMO_CREDENTIALS.find((c) => c.role === role)!;
 
   patchSetting('branding', { company_name: 'PT Prasetio Kreasi Digital', panel_name: 'Krevia Panel', short_name: 'K-Panel' });
-  patchSetting('server', { hostname: 'server1.krevia.id', ns1: 'ns1.krevia.id', ns2: 'ns2.krevia.id', ip_address: '103.150.10.20', admin_email: 'admin@krevia.id' });
+  patchSetting('server', { hostname: 'server1.krevia.id', ns1: 'ns1.krevia.id', ns2: 'ns2.krevia.id', ip_address: '203.0.113.20', admin_email: 'admin@krevia.id' });
 
   // ---------------------------------------------------------------- users
   const mkUser = async (u: { role: string; username: string; email: string; name: string; password: string; parent_id?: number | null; company?: string; phone?: string; limits?: object; permissions?: string[] }) => {
@@ -69,13 +103,13 @@ export async function seedDemo(opts: SeedOptions = {}): Promise<SeedContext> {
   const superAdmin = await mkUser({ role: 'super_admin', username: cred('super_admin').username, email: 'superadmin@krevia.id', name: 'Super Admin', password: cred('super_admin').password, company: 'PT Prasetio Kreasi Digital' });
   const reseller = await mkUser({
     role: 'admin', username: cred('admin').username, email: 'budi@nusantaraweb.example', name: 'Budi Santoso', password: cred('admin').password,
-    parent_id: superAdmin.id, company: 'Nusantara Web Solusi', phone: '+62 812-1000-2000',
+    parent_id: superAdmin.id, company: 'Nusantara Web Solusi', phone: '+62 812-0000-0010',
     limits: { max_accounts: 50, disk_mb: 102400, bandwidth_mb: 1048576, overselling: false },
     permissions: [...defaultAdminPermissions(), 'accounts.impersonate', 'accounts.limits'],
   });
   const reseller2 = await mkUser({
     role: 'admin', username: 'rina', email: 'rina@kreatifhosting.example', name: 'Rina Wijaya', password: cred('admin').password,
-    parent_id: superAdmin.id, company: 'Kreatif Hosting Bandung', phone: '+62 813-2000-3000',
+    parent_id: superAdmin.id, company: 'Kreatif Hosting Bandung', phone: '+62 813-0000-0020',
     limits: { max_accounts: 20, disk_mb: 40960, bandwidth_mb: 409600, overselling: false },
     permissions: defaultAdminPermissions(),
   });
@@ -173,13 +207,15 @@ export async function seedDemo(opts: SeedOptions = {}): Promise<SeedContext> {
 
 async function main() {
   const args = new Set(process.argv.slice(2));
+  // Checked before --reset deletes anything: on a real server the database holds real customers.
+  const refusal = seedRefusal();
+  if (refusal) {
+    console.error(refusal);
+    process.exit(1);
+  }
   if (args.has('--reset')) {
-    if (config.mode === 'linux' && !args.has('--force')) {
-      console.error('Refusing to reset in linux mode without --force (real accounts would be orphaned).');
-      process.exit(1);
-    }
     for (const f of [config.dbPath, `${config.dbPath}-wal`, `${config.dbPath}-shm`]) if (existsSync(f)) rmSync(f);
-    if (config.mode === 'sim' && existsSync(config.sandboxDir)) rmSync(config.sandboxDir, { recursive: true, force: true });
+    if (existsSync(config.sandboxDir)) rmSync(config.sandboxDir, { recursive: true, force: true });
     console.log('  ✓ panel database and sandbox wiped');
   }
   console.log(`Seeding Krevia Panel demo data (mode: ${config.mode})...`);

@@ -78,7 +78,7 @@ describe('dns: records CRUD', () => {
 
   it('creates A, MX (structured), TXT, SRV and CAA records and bumps the serial', async () => {
     const before = (await t.as('customer').get(`${H(t.ids.account)}/zones/${zone.id}`)).body.serial;
-    const a = await rec(t.as('customer'), zone, t.ids.account, { name: 'app', type: 'A', content: '103.150.10.77', ttl: 300 });
+    const a = await rec(t.as('customer'), zone, t.ids.account, { name: 'app', type: 'A', content: '203.0.113.77', ttl: 300 });
     assert.equal(a.fqdn, 'app.kreviademo.test');
     assert.equal(a.ttl, 300);
     assert.equal(a.editable, true);
@@ -98,7 +98,7 @@ describe('dns: records CRUD', () => {
     const file = dnsCore.zoneFilePath('kreviademo.test');
     const content = await sys.readFile(file);
     assert.ok(content?.includes('app'), 'zone file contains the new record');
-    assert.ok(content?.includes('103.150.10.77'));
+    assert.ok(content?.includes('203.0.113.77'));
     const cmds = db.all<{ command: string; args: string }>('SELECT command, args FROM system_commands');
     assert.ok(cmds.some((c) => c.command === 'named-checkzone'), 'named-checkzone ran');
     assert.ok(cmds.some((c) => c.command === 'rndc'), 'rndc reload ran');
@@ -121,7 +121,7 @@ describe('dns: records CRUD', () => {
     await rec(t.as('customer'), zone, t.ids.account, { name: 'alias', type: 'CNAME', content: 'kreviademo.test.' });
     await rec(t.as('customer'), zone, t.ids.account, { name: 'alias', type: 'A', content: '1.2.3.4' }, 400);
     await rec(t.as('customer'), zone, t.ids.account, { name: 'alias', type: 'CNAME', content: 'alias.kreviademo.test.' }, 400);
-    await rec(t.as('customer'), zone, t.ids.account, { name: 'app', type: 'A', content: '103.150.10.77' }, 409);
+    await rec(t.as('customer'), zone, t.ids.account, { name: 'app', type: 'A', content: '203.0.113.77' }, 409);
     await rec(t.as('customer'), zone, t.ids.account, { name: '@', type: 'NS', content: 'ns9.example.com' }, 400);
     // subdomain delegation is allowed
     await rec(t.as('customer'), zone, t.ids.account, { name: 'anak', type: 'NS', content: 'ns1.penyedia.example.' });
@@ -130,9 +130,9 @@ describe('dns: records CRUD', () => {
   it('updates a record, rejects managed records for customers and allows staff', async () => {
     const list = await records();
     const app = list.items.find((r: any) => r.name === 'app' && r.type === 'A');
-    const upd = await t.as('customer').put(`${H(t.ids.account)}/zones/${zone.id}/records/${app.id}`, { content: '103.150.10.78', ttl: 600 });
+    const upd = await t.as('customer').put(`${H(t.ids.account)}/zones/${zone.id}/records/${app.id}`, { content: '203.0.113.78', ttl: 600 });
     assert.equal(upd.status, 200, upd.raw);
-    assert.equal(upd.body.content, '103.150.10.78');
+    assert.equal(upd.body.content, '203.0.113.78');
     assert.equal(upd.body.ttl, 600);
     const empty = await t.as('customer').put(`${H(t.ids.account)}/zones/${zone.id}/records/${app.id}`, {});
     assert.equal(empty.status, 400);
@@ -151,7 +151,7 @@ describe('dns: records CRUD', () => {
   it('filters, searches, sorts and paginates records', async () => {
     const mx = await records(zone, '&type=MX');
     assert.ok(mx.items.length >= 1 && mx.items.every((r: any) => r.type === 'MX'));
-    const s = await records(zone, '&search=103.150.10');
+    const s = await records(zone, '&search=203.0.113');
     assert.ok(s.items.some((r: any) => r.name === 'app'));
     const user = await records(zone, '&managed=user');
     assert.ok(user.items.every((r: any) => r.managed_by === null));
@@ -490,14 +490,14 @@ describe('dns: admin zones', () => {
   let z: any;
 
   it('creates a zone for a hosting account with the template, applies it to the sim filesystem', async () => {
-    const res = await t.as('superAdmin').post(`${A}/zones`, { name: 'Warung-Kopi.test', account_id: t.ids.account, ip: '103.150.10.99' });
+    const res = await t.as('superAdmin').post(`${A}/zones`, { name: 'Warung-Kopi.test', account_id: t.ids.account, ip: '203.0.113.99' });
     assert.equal(res.status, 201, res.raw);
     z = res.body;
     assert.equal(z.name, 'warung-kopi.test');
     assert.equal(z.account.id, t.ids.account);
     assert.ok(z.records.total >= 8 || z.records);
     const file = await sys.readFile(dnsCore.zoneFilePath('warung-kopi.test'));
-    assert.ok(file?.includes('103.150.10.99'));
+    assert.ok(file?.includes('203.0.113.99'));
     assert.ok((await sys.readFile(dnsCore.ZONES_CONF))?.includes('zone "warung-kopi.test"'));
     assert.equal(db.all<any>("SELECT * FROM audit_log WHERE action = 'dns.zone.create' AND target = 'warung-kopi.test'").length, 1);
   });

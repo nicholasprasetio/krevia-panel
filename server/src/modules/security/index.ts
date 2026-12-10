@@ -90,9 +90,9 @@ export default defineModule({
 
     // ---- hosting: IP blocker, SSH keys, AI bots, ModSecurity
     const ips: [string, string][] = [
-      ['45.155.205.12', 'Scanner otomatis mencari wp-login'],
-      ['185.220.101.0/24', 'Jaringan Tor exit node'],
-      ['103.28.12.45', 'Spam komentar berulang'],
+      ['192.0.2.12', 'Scanner otomatis mencari wp-login'],
+      ['192.0.2.32/27', 'Jaringan Tor exit node'],
+      ['192.0.2.101', 'Spam komentar berulang'],
     ];
     for (const [ip, note] of ips) {
       if (!get('SELECT 1 FROM sec_blocked_ips WHERE account_id = ? AND ip = ?', demo.id, ip)) insert('sec_blocked_ips', { account_id: demo.id, ip, note, created_by: demo.owner_id });
@@ -111,7 +111,7 @@ export default defineModule({
     }
     if (domains[0]) seedModsecEvents(demo.id, domains[0].name, rand);
     for (const a of ctx.accounts.slice(1, 3)) {
-      if (!get('SELECT 1 FROM sec_blocked_ips WHERE account_id = ?', a.id)) insert('sec_blocked_ips', { account_id: a.id, ip: '194.26.135.99', note: 'Brute-force XML-RPC', created_by: a.owner_id });
+      if (!get('SELECT 1 FROM sec_blocked_ips WHERE account_id = ?', a.id)) insert('sec_blocked_ips', { account_id: a.id, ip: '192.0.2.99', note: 'Brute-force XML-RPC', created_by: a.owner_id });
     }
 
     // ---- malware: scan history + two threats on the demo account (the open one is a real EICAR test file in the sandbox)
@@ -140,7 +140,7 @@ export default defineModule({
       ['allow', 'tcp', '993', 'any', 'krevia:mail', 'mail'],
       ['allow', 'tcp', '53', 'any', 'krevia:dns', 'dns'],
       ['allow', 'udp', '53', 'any', 'krevia:dns', 'dns'],
-      ['deny', 'any', null, '45.155.205.0/24', 'Blok jaringan penyerang', null],
+      ['deny', 'any', null, '192.0.2.0/27', 'Blok jaringan penyerang', null],
     ];
     for (const [action, proto, port, source, comment, preset] of rules) {
       if (!get("SELECT 1 FROM sec_fw_rules WHERE action = ? AND proto = ? AND IFNULL(port, '') = ? AND source = ?", action, proto, port ?? '', source)) {
@@ -152,22 +152,22 @@ export default defineModule({
     ensureJails();
     for (const name of ['sshd', 'recidive', 'nginx-http-auth', 'nginx-botsearch', 'postfix', 'dovecot', 'pure-ftpd']) run('UPDATE sec_f2b_jails SET enabled = 1 WHERE name = ?', name);
     const bans: [string, string, string][] = [
-      ['sshd', '218.92.0.31', 'Failed password for root'],
-      ['sshd', '61.177.172.140', 'Failed password for invalid user admin'],
-      ['sshd', '112.85.42.88', 'Failed password for root'],
-      ['nginx-botsearch', '45.155.205.12', 'Pemindai wp-login.php'],
-      ['postfix', '141.98.10.25', 'SASL LOGIN authentication failed'],
+      ['sshd', '192.0.2.131', 'Failed password for root'],
+      ['sshd', '192.0.2.140', 'Failed password for invalid user admin'],
+      ['sshd', '192.0.2.88', 'Failed password for root'],
+      ['nginx-botsearch', '192.0.2.12', 'Pemindai wp-login.php'],
+      ['postfix', '192.0.2.125', 'SASL LOGIN authentication failed'],
     ];
     for (const [jail, ip, reason] of bans) {
       if (!get('SELECT 1 FROM sec_f2b_bans WHERE jail = ? AND ip = ?', jail, ip)) insert('sec_f2b_bans', { jail, ip, bantime: 3600, reason, banned_at: ago(Math.floor(rand() * 5) + 0.3) });
     }
-    if (!get("SELECT 1 FROM sec_f2b_whitelist WHERE ip = '103.150.10.0/28'")) insert('sec_f2b_whitelist', { ip: '103.150.10.0/28', note: 'Jaringan kantor PT Prasetio Kreasi Digital' });
+    if (!get("SELECT 1 FROM sec_f2b_whitelist WHERE ip = '203.0.113.0/28'")) insert('sec_f2b_whitelist', { ip: '203.0.113.0/28', note: 'Jaringan kantor PT Prasetio Kreasi Digital' });
 
-    if (!get("SELECT 1 FROM sec_panel_ips WHERE ip = '103.150.10.0/28'")) insert('sec_panel_ips', { ip: '103.150.10.0/28', list: 'allow', note: 'Kantor (tidak pernah diblokir)' });
-    if (!get("SELECT 1 FROM sec_panel_ips WHERE ip = '185.220.101.0/24'")) insert('sec_panel_ips', { ip: '185.220.101.0/24', list: 'deny', note: 'Tor exit node' });
+    if (!get("SELECT 1 FROM sec_panel_ips WHERE ip = '203.0.113.0/28'")) insert('sec_panel_ips', { ip: '203.0.113.0/28', list: 'allow', note: 'Kantor (tidak pernah diblokir)' });
+    if (!get("SELECT 1 FROM sec_panel_ips WHERE ip = '192.0.2.32/27'")) insert('sec_panel_ips', { ip: '192.0.2.32/27', list: 'deny', note: 'Tor exit node' });
     if (!scalar('SELECT COUNT(*) FROM sec_panel_blocks')) {
-      insert('sec_panel_blocks', { ip: '91.240.118.33', failures: 10, usernames: JSON.stringify(['admin', 'root', 'administrator']), blocked_at: ago(26), expires_at: ago(25.5) });
-      insert('sec_panel_blocks', { ip: '194.26.135.99', failures: 12, usernames: JSON.stringify(['admin', 'demo']), blocked_at: ago(0.1), expires_at: sqlDate(new Date(Date.now() + 25 * 60_000)) });
+      insert('sec_panel_blocks', { ip: '192.0.2.118', failures: 10, usernames: JSON.stringify(['admin', 'root', 'administrator']), blocked_at: ago(26), expires_at: ago(25.5) });
+      insert('sec_panel_blocks', { ip: '192.0.2.99', failures: 12, usernames: JSON.stringify(['admin', 'demo']), blocked_at: ago(0.1), expires_at: sqlDate(new Date(Date.now() + 25 * 60_000)) });
     }
     ctx.log('  security: demo data inserted');
   },

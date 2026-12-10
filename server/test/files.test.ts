@@ -734,8 +734,8 @@ describe('files: admin FTP server settings', () => {
     assert.equal((await put({ passive_max: 40003 })).status, 400);
     assert.equal((await put({ max_per_ip: 500, max_clients: 10 })).status, 400);
     assert.equal((await put({ force_passive_ip: 'bukan-ip' })).status, 400);
-    assert.equal((await put({ force_passive_ip: '103.150.10.20' })).status, 200);
-    assert.equal(await sys.readFile('/etc/pure-ftpd/conf/ForcePassiveIP'), '103.150.10.20\n');
+    assert.equal((await put({ force_passive_ip: '203.0.113.20' })).status, 200);
+    assert.equal(await sys.readFile('/etc/pure-ftpd/conf/ForcePassiveIP'), '203.0.113.20\n');
   });
 
   it('only the super admin may change settings', async () => {

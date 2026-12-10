@@ -131,7 +131,7 @@ const TTL_OPTIONS = [60, 300, 600, 1800, 3600, 14400, 43200, 86400];
 function typeCatalog(locale: Locale) {
   const m = (id: string, en: string) => pickMsg({ id, en }, locale);
   return [
-    { type: 'A', label: m('Alamat IPv4', 'IPv4 address'), fields: [{ key: 'content', label: m('Alamat IPv4', 'IPv4 address'), placeholder: '103.150.10.20' }], example: '103.150.10.20' },
+    { type: 'A', label: m('Alamat IPv4', 'IPv4 address'), fields: [{ key: 'content', label: m('Alamat IPv4', 'IPv4 address'), placeholder: '203.0.113.20' }], example: '203.0.113.20' },
     { type: 'AAAA', label: m('Alamat IPv6', 'IPv6 address'), fields: [{ key: 'content', label: m('Alamat IPv6', 'IPv6 address'), placeholder: '2001:db8::10' }], example: '2001:db8::10' },
     { type: 'CNAME', label: m('Alias (CNAME)', 'Alias (CNAME)'), fields: [{ key: 'target', label: m('Mengarah ke', 'Points to'), placeholder: 'contoh.com' }], example: 'toko.contoh.com' },
     {

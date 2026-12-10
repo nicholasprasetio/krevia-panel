@@ -259,7 +259,7 @@ export default function UiKit() {
             </Row>
             <Row>
               <Avatar name="Rina Wulandari" size="xs" />
-              <Avatar name="Dewi Lestari" size="sm" />
+              <Avatar name="Dewi Puspitasari" size="sm" />
               <Avatar name="Budi Santoso" />
               <Avatar name="Sari" size="lg" />
               <span className="text-sm text-fg-muted">

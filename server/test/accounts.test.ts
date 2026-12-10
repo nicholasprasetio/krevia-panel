@@ -787,19 +787,19 @@ describe('modify account', () => {
     const acc2 = await makeAccount();
     const s = t.as('superAdmin');
     assert.equal((await s.patch(A(`/${acc.id}`), { ip_address: '10.9.9.9' })).status, 400);
-    dbm.insert('ip_addresses', { address: '103.150.10.77', version: 4, is_shared: 0, note: 'IP khusus toko' });
-    const ok = await s.patch(A(`/${acc.id}`), { ip_address: '103.150.10.77' });
+    dbm.insert('ip_addresses', { address: '203.0.113.77', version: 4, is_shared: 0, note: 'IP khusus toko' });
+    const ok = await s.patch(A(`/${acc.id}`), { ip_address: '203.0.113.77' });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
-    assert.equal(ok.body.account.ip_address, '103.150.10.77');
-    assert.equal(dbm.get<any>('SELECT account_id FROM ip_addresses WHERE address = ?', '103.150.10.77')!.account_id, acc.id);
-    assert.equal((await s.patch(A(`/${acc2.id}`), { ip_address: '103.150.10.77' })).status, 400, 'already used');
+    assert.equal(ok.body.account.ip_address, '203.0.113.77');
+    assert.equal(dbm.get<any>('SELECT account_id FROM ip_addresses WHERE address = ?', '203.0.113.77')!.account_id, acc.id);
+    assert.equal((await s.patch(A(`/${acc2.id}`), { ip_address: '203.0.113.77' })).status, 400, 'already used');
     assert.match((await sysm.sys.readFile(webm.siteConfPath(acc.primary_domain))) ?? '', /server_name/);
     // moving back to the shared IP frees the dedicated one
     const server = (await s.get(A(`/${acc.id}`))).body.server;
     assert.ok(server.hostname);
     const shared = (await s.get(A('/meta'))).body.server.ip_address;
     assert.equal((await s.patch(A(`/${acc.id}`), { ip_address: shared })).status, 200);
-    assert.equal(dbm.get<any>('SELECT account_id FROM ip_addresses WHERE address = ?', '103.150.10.77')!.account_id, null);
+    assert.equal(dbm.get<any>('SELECT account_id FROM ip_addresses WHERE address = ?', '203.0.113.77')!.account_id, null);
   });
 
   it('changes the primary domain: db, DNS zone, subdomains and nginx follow; conflicts are refused', async () => {
@@ -912,9 +912,9 @@ describe('terminate', () => {
 
   it('frees a dedicated IP, accepts ?confirm= and honours scope and privilege', async () => {
     const acc = await makeAccount();
-    dbm.insert('ip_addresses', { address: '103.150.10.88', version: 4, is_shared: 0 });
-    await t.as('superAdmin').patch(A(`/${acc.id}`), { ip_address: '103.150.10.88' });
-    assert.equal(dbm.get<any>('SELECT account_id FROM ip_addresses WHERE address = ?', '103.150.10.88')!.account_id, acc.id);
+    dbm.insert('ip_addresses', { address: '203.0.113.88', version: 4, is_shared: 0 });
+    await t.as('superAdmin').patch(A(`/${acc.id}`), { ip_address: '203.0.113.88' });
+    assert.equal(dbm.get<any>('SELECT account_id FROM ip_addresses WHERE address = ?', '203.0.113.88')!.account_id, acc.id);
     // resellers cannot terminate foreign accounts; super admin only via correct scope
     assert.equal((await t.as('admin2').delete(A(`/${acc.id}?confirm=${acc.username}`))).status, 404);
     const perms: string[] = JSON.parse(userRow(t.ids.admin).permissions);
@@ -925,7 +925,7 @@ describe('terminate', () => {
       setUser(t.ids.admin, { permissions: perms });
     }
     assert.equal((await t.as('superAdmin').delete(A(`/${acc.id}?confirm=${acc.username}`))).status, 200);
-    assert.equal(dbm.get<any>('SELECT account_id FROM ip_addresses WHERE address = ?', '103.150.10.88')!.account_id, null);
+    assert.equal(dbm.get<any>('SELECT account_id FROM ip_addresses WHERE address = ?', '203.0.113.88')!.account_id, null);
   });
 });
 

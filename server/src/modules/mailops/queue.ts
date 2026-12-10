@@ -6,7 +6,7 @@ import type { ServerSettings } from '../../core/settings.ts';
 import { sys } from '../../core/system.ts';
 import { addDays, sqlDate } from '../../core/util.ts';
 import { MAIL_LOG, mailopsSettings } from './common.ts';
-import { appendLogLines, refreshDeliveries } from './deliveries.ts';
+import { appendLogLines, refreshDeliveries, simRelay } from './deliveries.ts';
 
 export const QUEUE_NAMES = ['incoming', 'active', 'deferred', 'hold', 'maildrop', 'corrupt'] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
@@ -119,7 +119,8 @@ async function simDeliver(row: SimRow): Promise<boolean> {
   const ts = (d: Date) => d.toISOString().replace('Z', '+00:00');
   lines.push(`${ts(new Date(now.getTime() - 100))} ${host} postfix/qmgr[1201]: ${row.queue_id}: from=<${row.sender}>, size=${row.size}, nrcpt=${rcpts.length} (queue active)`);
   for (const r of rcpts) {
-    lines.push(`${ts(now)} ${host} postfix/smtp[1202]: ${row.queue_id}: to=<${r.address}>, relay=mx.${r.address.split('@')[1] ?? 'example.com'}[203.0.113.25]:25, delay=${Math.max(1, Math.floor(Date.now() / 1000 - row.arrival_time))}, delays=1/0.01/0.5/0.5, dsn=2.0.0, status=sent (250 2.0.0 OK)`);
+    const relay = simRelay(r.address.split('@')[1] ?? 'example.com');
+    lines.push(`${ts(now)} ${host} postfix/smtp[1202]: ${row.queue_id}: to=<${r.address}>, relay=${relay.mx}[${relay.ip}]:25, delay=${Math.max(1, Math.floor(Date.now() / 1000 - row.arrival_time))}, delays=1/0.01/0.5/0.5, dsn=2.0.0, status=sent (250 2.0.0 OK)`);
   }
   lines.push(`${ts(now)} ${host} postfix/qmgr[1201]: ${row.queue_id}: removed`);
   await appendLogLines(lines);

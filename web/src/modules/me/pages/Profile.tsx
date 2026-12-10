@@ -75,7 +75,7 @@ function ProfileForm({ user }: { user: User }) {
               <FormField label={t('Alamat email', 'Email address')} error={form.errors.email} required hint={t('Untuk login dan pemberitahuan.', 'For sign-in and notifications.')}>
                 <Input type="email" autoComplete="email" {...form.bind('email')} />
               </FormField>
-              <FormField label={t('Nomor telepon', 'Phone number')} error={form.errors.phone} optional><Input type="tel" autoComplete="tel" placeholder="+62 812 3456 7890" {...form.bind('phone')} /></FormField>
+              <FormField label={t('Nomor telepon', 'Phone number')} error={form.errors.phone} optional><Input type="tel" autoComplete="tel" placeholder="+62 812 0000 0000" {...form.bind('phone')} /></FormField>
               <FormField label={t('Perusahaan', 'Company')} error={form.errors.company} optional><Input autoComplete="organization" {...form.bind('company')} /></FormField>
             </div>
             <FormField label={t('Alamat', 'Address')} error={form.errors.address} optional><Textarea rows={3} autoComplete="street-address" {...form.bind('address')} /></FormField>

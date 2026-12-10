@@ -27,12 +27,12 @@ export async function seedMe(ctx: SeedContext) {
     const items: [number, string, string, string, string | null, boolean][] = [
       [2, 'success', 'Sertifikat SSL aktif', 'Sertifikat Let\'s Encrypt untuk krevia-demo.id berhasil diterbitkan dan berlaku sampai 90 hari ke depan.', '/hosting/ssl', false],
       [5, 'warning', 'Penggunaan disk 82%', `Akun ${demoAccount?.username ?? 'kreviademo'} memakai 82% kuota disk. Hapus berkas lama atau tingkatkan paket sebelum penuh.`, '/hosting', false],
-      [20, 'info', 'Login baru terdeteksi', 'Akun Anda masuk dari Chrome di Windows (IP 114.122.40.18, Jakarta).', '/account/security', false],
+      [20, 'info', 'Login baru terdeteksi', 'Akun Anda masuk dari Chrome di Windows (IP 198.51.100.18, Jakarta).', '/account/security', false],
       [30, 'info', 'Pemeliharaan terjadwal', 'Server akan dipelihara Minggu 02.00–03.00 WIB. Situs web tetap berjalan, email mungkin tertunda beberapa menit.', null, true],
       [52, 'success', 'Pembayaran diterima', 'Pembayaran invoice INV-2026-0142 sebesar Rp 450.000 telah kami terima. Terima kasih!', '/billing', true],
       [74, 'warning', 'Invoice segera jatuh tempo', 'Invoice INV-2026-0155 jatuh tempo dalam 5 hari. Lakukan pembayaran agar layanan tidak ditangguhkan.', '/billing', true],
       [120, 'success', 'Backup harian selesai', 'Backup otomatis akun Anda selesai (1,2 GB). Anda dapat memulihkannya kapan saja.', '/hosting/backups', true],
-      [168, 'danger', 'Percobaan login gagal berulang', '3 kali percobaan login gagal dari IP 103.77.12.9 sebelum akhirnya berhasil. Jika bukan Anda, segera ganti kata sandi.', '/account/security', true],
+      [168, 'danger', 'Percobaan login gagal berulang', '3 kali percobaan login gagal dari IP 198.51.100.9 sebelum akhirnya berhasil. Jika bukan Anda, segera ganti kata sandi.', '/account/security', true],
       [240, 'info', 'Selamat datang di Krevia Panel', 'Akun hosting Anda sudah siap. Mulai dengan menambahkan domain, membuat email, atau memasang WordPress.', '/hosting', true],
     ];
     for (const [h, level, title, body, link, read] of items) {
@@ -54,11 +54,11 @@ export async function seedMe(ctx: SeedContext) {
 
   // ---- extra sessions (other devices) for demo + super admin ------------------------------
   const extraSessions: [number, string, string, number, number][] = [
-    [demo.id, '114.122.40.18', UA.chromeWin, 3, 1],
-    [demo.id, '36.72.215.77', UA.chromeAndroid, 26, 20],
-    [demo.id, '182.253.88.4', UA.safariIphone, 90, 70],
-    [ctx.superAdmin.id, '103.150.10.5', UA.firefoxLinux, 8, 2],
-    [ctx.superAdmin.id, '103.150.10.6', UA.edgeWin, 50, 30],
+    [demo.id, '198.51.100.18', UA.chromeWin, 3, 1],
+    [demo.id, '198.51.100.77', UA.chromeAndroid, 26, 20],
+    [demo.id, '198.51.100.4', UA.safariIphone, 90, 70],
+    [ctx.superAdmin.id, '203.0.113.5', UA.firefoxLinux, 8, 2],
+    [ctx.superAdmin.id, '203.0.113.6', UA.edgeWin, 50, 30],
   ];
   for (const [userId, ip, ua, createdH, seenH] of extraSessions) {
     if (tableRow('SELECT 1 FROM sessions WHERE user_id = ? AND ip = ? AND user_agent = ?', userId, ip, ua)) continue;
@@ -92,22 +92,22 @@ export async function seedMe(ctx: SeedContext) {
       });
     };
     mk('Deploy GitHub Actions', false, ['140.82.112.0/20', '185.199.108.0/22'], demoAccount?.id ?? null, sqlDate(addDays(new Date(), 90)), 5);
-    mk('Monitoring Uptime', true, ['103.150.10.0/24'], null, null, 1);
+    mk('Monitoring Uptime', true, ['203.0.113.0/24'], null, null, 1);
     mk('Skrip backup lama', false, [], null, sqlDate(addDays(new Date(), -10)), 24 * 40);
   }
 
   // ---- login history ---------------------------------------------------------------------
   if (!Number(scalar('SELECT COUNT(*) FROM login_attempts WHERE user_id = ?', demo.id))) {
     const rows: [number, string, number, string, string][] = [
-      [1, '114.122.40.18', 1, 'ok', UA.chromeWin],
-      [26, '36.72.215.77', 1, 'ok', UA.chromeAndroid],
-      [49, '114.122.40.18', 1, 'ok', UA.chromeWin],
-      [74, '182.253.88.4', 1, 'ok', UA.safariIphone],
-      [169, '103.77.12.9', 1, 'ok', UA.firefoxLinux],
-      [169.1, '103.77.12.9', 0, 'bad_password', UA.firefoxLinux],
-      [169.2, '103.77.12.9', 0, 'bad_password', UA.firefoxLinux],
-      [169.3, '103.77.12.9', 0, 'bad_password', UA.firefoxLinux],
-      [240, '114.122.40.18', 1, 'ok', UA.chromeWin],
+      [1, '198.51.100.18', 1, 'ok', UA.chromeWin],
+      [26, '198.51.100.77', 1, 'ok', UA.chromeAndroid],
+      [49, '198.51.100.18', 1, 'ok', UA.chromeWin],
+      [74, '198.51.100.4', 1, 'ok', UA.safariIphone],
+      [169, '198.51.100.9', 1, 'ok', UA.firefoxLinux],
+      [169.1, '198.51.100.9', 0, 'bad_password', UA.firefoxLinux],
+      [169.2, '198.51.100.9', 0, 'bad_password', UA.firefoxLinux],
+      [169.3, '198.51.100.9', 0, 'bad_password', UA.firefoxLinux],
+      [240, '198.51.100.18', 1, 'ok', UA.chromeWin],
     ];
     for (const [h, ip, success, reason, ua] of rows) {
       insert('login_attempts', { username: demo.username, user_id: demo.id, ip, success, reason, user_agent: ua, created_at: ago(h) });
@@ -124,7 +124,7 @@ export async function seedMe(ctx: SeedContext) {
       [480, 'me.password.change', demo.username, { signed_out_sessions: 1 }],
     ];
     for (const [h, action, target, details] of acts) {
-      insert('audit_log', { user_id: demo.id, username: demo.username, action, target, details, ip: '114.122.40.18', created_at: ago(h) });
+      insert('audit_log', { user_id: demo.id, username: demo.username, action, target, details, ip: '198.51.100.18', created_at: ago(h) });
     }
   }
 }

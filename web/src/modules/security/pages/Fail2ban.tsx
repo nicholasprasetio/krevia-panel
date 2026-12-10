@@ -142,7 +142,7 @@ function BanDialog({ open, onOpenChange, jails, yourIp }: { open: boolean; onOpe
         if (r !== undefined) { onOpenChange(false); form.reset(); }
       })}>
       <div className="grid gap-4">
-        <FormField label={t('Alamat IP', 'IP address')} error={form.errors.ip} hint={t('Satu alamat IP, bukan rentang CIDR.', 'A single IP address, not a CIDR range.')}><Input mono placeholder="203.0.113.7" {...form.bind('ip')} /></FormField>
+        <FormField label={t('Alamat IP', 'IP address')} error={form.errors.ip} hint={t('Satu alamat IP, bukan rentang CIDR.', 'A single IP address, not a CIDR range.')}><Input mono placeholder="192.0.2.7" {...form.bind('ip')} /></FormField>
         <FormField label="Jail" error={form.errors.jail}><Select value={form.values.jail} onChange={(e) => form.setValue('jail', e.target.value)} options={(enabled.length ? enabled : [{ name: 'sshd' } as Jail]).map((j) => ({ value: j.name, label: j.name }))} /></FormField>
         <FormField label={t('Alasan', 'Reason')} optional error={form.errors.reason}><Input maxLength={120} {...form.bind('reason')} /></FormField>
       </div>

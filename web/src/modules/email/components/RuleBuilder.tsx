@@ -63,7 +63,7 @@ export function ConditionRows({ value, onChange, errors }: { value: Condition[];
             </div>
             <Select aria-label={t('Syarat', 'Condition')} value={c.op} options={ops.map((o) => ({ value: o.value, label: o.label }))} onChange={(e) => set(i, { op: e.target.value })} />
             <Input aria-label={t('Nilai', 'Value')} type={c.field === 'size' ? 'number' : 'text'} min={c.field === 'size' ? 1 : undefined} suffix={c.field === 'size' ? 'KB' : undefined}
-              placeholder={c.field === 'size' ? '1024' : c.field === 'from' ? 'pelanggan@gmail.com' : t('teks', 'text')} value={c.value} onChange={(e) => set(i, { value: e.target.value })} />
+              placeholder={c.field === 'size' ? '1024' : c.field === 'from' ? 'pelanggan@example.com' : t('teks', 'text')} value={c.value} onChange={(e) => set(i, { value: e.target.value })} />
             <IconButton icon={X} label={t('Hapus syarat', 'Remove condition')} variant="ghost" disabled={value.length <= 1} onClick={() => onChange(value.filter((_, j) => j !== i))} />
           </div>
         );

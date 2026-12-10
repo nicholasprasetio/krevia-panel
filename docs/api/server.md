@@ -34,7 +34,7 @@ Staff (super admin / reseller) may write to suspended accounts; the 423 rule of 
 | `GET /admin/server/info` | super admin | see below |
 
 ```jsonc
-{ "hostname": "server1.krevia.id", "ip_address": "103.150.10.20",
+{ "hostname": "server1.krevia.id", "ip_address": "203.0.113.20",
   "os": { "name": "Ubuntu", "version": "26.04 LTS", "codename": "resolute", "pretty": "Ubuntu 26.04 LTS", "kernel": "7.0.0-14-generic", "arch": "x86_64" },
   "cpu": { "model": "AMD EPYC ...", "cores": 4, "load": { "1m": 0.4, "5m": 0.5, "15m": 0.6 } },
   "memory": { "total_mb": 8192, "used_mb": 3100, "free_mb": 5092, "swap_total_mb": 2048, "swap_used_mb": 10 },
@@ -113,7 +113,7 @@ Resellers (non super admin) only see **dedicated** IPs that are free or belong t
 
 ```jsonc
 // IP
-{ "id": 3, "address": "103.150.10.22", "version": 4, "is_shared": false, "is_main": false,
+{ "id": 3, "address": "203.0.113.22", "version": 4, "is_shared": false, "is_main": false,
   "account_id": 5, "account": { "id": 5, "username": "kreviazeta", "primary_domain": "krevia-zeta.id" }, "accounts_using": 1,
   "note": "IP khusus - SSL toko online", "interface": "eth0", "prefix": 24, "bound": true, "present": true, "created_at": "..." }
 ```

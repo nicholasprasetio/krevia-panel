@@ -1,13 +1,16 @@
 /**
  * Non-interactive first super admin for server installs (called by deploy/install.sh).
  *
- *   node server/src/cli/create-admin.ts --username admin --email you@example.com [--name "Administrator"]
- *        [--hostname panel.example.com] [--ip 203.0.113.10] [--password-file /root/krevia-initial-admin.txt]
+ *   cd /opt/krevia-panel && KP_ENV_FILE=/etc/krevia/krevia.env node server/src/cli/create-admin.ts --username admin
+ *        --email you@example.com [--name "Administrator"] [--hostname panel.example.com] [--ip 203.0.113.20]
+ *        [--password-file /root/krevia-initial-admin.txt]
  *
  * - Does nothing (exit 0, "exists") when a user already exists, so the installer can be re-run safely.
  * - The password is generated here and written ONLY to --password-file (mode 0600); it is never printed.
- * - Reads the same env file as the panel (KP_ENV_FILE), so it uses the same database.
+ * - KP_ENV_FILE gives it the panel's own configuration and database (install.sh passes it). On a server a run without
+ *   it is refused (require-server-env.ts): the admin would land in a simulation database the panel never reads.
  */
+import './require-server-env.ts';
 import { randomInt } from 'node:crypto';
 import { writeFileSync, chmodSync } from 'node:fs';
 import { applyCoreSchema } from '../app.ts';

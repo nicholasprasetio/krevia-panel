@@ -206,12 +206,12 @@ function expandIpInput(raw: string): string[] {
   if (s.includes('-') && !s.includes('/')) {
     const [a, b] = s.split('-').map((x) => x.trim());
     const cidrs = a && b ? rangeToCidrs(a, b) : null;
-    if (!cidrs) throw httpError.badRequest({ id: 'Rentang IP tidak valid. Contoh: 203.0.113.10-203.0.113.50', en: 'Invalid IP range. Example: 203.0.113.10-203.0.113.50' });
+    if (!cidrs) throw httpError.badRequest({ id: 'Rentang IP tidak valid. Contoh: 192.0.2.10-192.0.2.50', en: 'Invalid IP range. Example: 192.0.2.10-192.0.2.50' });
     if (cidrs.length > 64) throw httpError.badRequest({ id: 'Rentang IP terlalu lebar (maksimal 64 blok CIDR). Gunakan notasi CIDR.', en: 'IP range is too wide (max 64 CIDR blocks). Use CIDR notation.' });
     return cidrs;
   }
   const n = normalizeIpOrCidr(s);
-  if (!n) throw httpError.badRequest({ id: 'Alamat IP atau CIDR tidak valid. Contoh: 203.0.113.7 atau 203.0.113.0/24', en: 'Invalid IP address or CIDR. Example: 203.0.113.7 or 203.0.113.0/24' });
+  if (!n) throw httpError.badRequest({ id: 'Alamat IP atau CIDR tidak valid. Contoh: 192.0.2.7 atau 192.0.2.0/24', en: 'Invalid IP address or CIDR. Example: 192.0.2.7 or 192.0.2.0/24' });
   return [n];
 }
 

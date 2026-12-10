@@ -123,8 +123,25 @@ install_node() {
 }
 
 # ---------------------------------------------------------------- panel code
+# Env files never reach the code folder: the panel is configured only by $KP_ENV_FILE_PATH, and server/src/config.ts
+# would otherwise read <app>/.env. update.sh uses the same list for its rollback copy (and .gitignore has it too).
+ENV_EXCLUDES=(--exclude=.env --exclude='.env.*' --exclude='*.env')
+# Keys and databases of a developer's working folder never reach the server either.
 RSYNC_EXCLUDES=(--exclude=/.git --exclude=node_modules --exclude=/data --exclude=/web/dist --exclude=/_original
-  --exclude=.smoke-domains --exclude=.claude --exclude=/server/tsconfig.accounts.tmp.json --exclude='*.log')
+  --exclude=.smoke-domains --exclude=.claude --exclude='/server/tsconfig.*.tmp.json' --exclude='*.tsbuildinfo' --exclude='*.log'
+  "${ENV_EXCLUDES[@]}" --exclude=secret.key
+  --exclude='*.db' --exclude='*.db-wal' --exclude='*.db-shm' --exclude='*.sqlite' --exclude='*.sqlite3')
+
+# rsync --delete leaves excluded files alone, so an env file copied by an older version of these scripts would stay in
+# the code folder: remove it (node_modules, .git and a data folder inside the app folder are not touched). Never fatal:
+# install.sh runs with errexit and update.sh calls this from rollback().
+remove_stale_env_files() {
+  local dir=$1 stale
+  stale=$(find "$dir" \( -name node_modules -o -path "$dir/data" -o -path "$dir/.git" \) -prune -o \
+    -type f \( -name .env -o -name '.env.*' -o -name '*.env' \) ! -path "$KP_ENV_FILE_PATH" -print -exec rm -f -- {} + | tr '\n' ' ') ||
+    warn "berkas env lama di $dir tidak bisa dibersihkan seluruhnya"
+  [[ -z $stale ]] || warn "berkas env lama di folder kode dihapus (konfigurasi server hanya di $KP_ENV_FILE_PATH): $stale"
+}
 
 sync_source() {
   local src=$1
@@ -132,6 +149,7 @@ sync_source() {
   # --chmod=go-w: a checkout on a Windows/drvfs or a lax umask is 0777, and the panel code runs as root - nobody but
   # root may ever be able to write it (a tenant would otherwise edit server/src/*.ts and own the server)
   rsync -a --delete --chmod=go-w "${RSYNC_EXCLUDES[@]}" "$src"/ "$KP_APP_DIR"/
+  remove_stale_env_files "$KP_APP_DIR"
   chown -R root:root "$KP_APP_DIR" 2>/dev/null || true
   chmod -R go-w "$KP_APP_DIR" 2>/dev/null || true
 }

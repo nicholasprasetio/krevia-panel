@@ -63,7 +63,7 @@ async function seedApps(account: AccountRow, ctx: SeedContext) {
 async function seedGit(account: AccountRow) {
   const key = await createKey(account, 'github-deploy');
   const repoId = insert('devtools_repos', {
-    account_id: account.id, name: 'toko-online', path: 'repositories/toko-online', remote_url: 'https://github.com/kreviademo/toko-online.git',
+    account_id: account.id, name: 'toko-online', path: 'repositories/toko-online', remote_url: 'https://git.example.com/kreviademo/toko-online.git',
     branch: 'main', key_id: key.id, status: 'cloning',
   });
   await cloneRepo(account, getRepo(account, repoId), () => {});

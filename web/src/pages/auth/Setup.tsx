@@ -108,7 +108,7 @@ export default function Setup() {
                     <Input mono {...form.bind('hostname')} />
                   </FormField>
                   <FormField label={t('Alamat IP utama', 'Main IP address')} optional error={form.errors.ip_address}>
-                    <Input mono {...form.bind('ip_address')} placeholder="103.150.10.20" />
+                    <Input mono {...form.bind('ip_address')} placeholder="203.0.113.20" />
                   </FormField>
                   <FormField label="Nameserver 1" optional error={form.errors.ns1}>
                     <Input mono {...form.bind('ns1')} placeholder="ns1.domain.com" />

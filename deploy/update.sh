@@ -77,13 +77,16 @@ ls -1dt /var/backups/krevia/updates/*/ 2>/dev/null | tail -n +11 | xargs -r rm -
 step "Simpan kode lama untuk rollback"
 PREV=/opt/krevia-panel.prev
 rm -rf "$PREV"; install -d -m 0700 -o root -g root "$PREV"
-rsync -a --chmod=go-w --exclude=node_modules "$KP_APP_DIR"/ "$PREV"/
+# env files stay out of the rollback copy (ENV_EXCLUDES, lib/common.sh): a rollback must never bring back one that
+# sync_source removed, because the restored old config.ts would read it
+rsync -a --chmod=go-w --exclude=node_modules "${ENV_EXCLUDES[@]}" "$KP_APP_DIR"/ "$PREV"/
 chmod 0700 "$PREV"
 ok "kode lama -> $PREV"
 
 rollback() {
   warn "update gagal - mengembalikan kode lama"
-  rsync -a --delete --exclude=node_modules "$PREV"/ "$KP_APP_DIR"/
+  rsync -a --delete --exclude=node_modules "${ENV_EXCLUDES[@]}" "$PREV"/ "$KP_APP_DIR"/
+  remove_stale_env_files "$KP_APP_DIR"
   harden_file_modes
   if [[ -f $BK/krevia.env ]] && ! grep -q '^KP_SOCKET=' "$BK/krevia.env"; then
     # the old code only knows loopback TCP: restore the pre-update env and the nginx upstream it expects
@@ -97,14 +100,20 @@ rollback() {
 }
 
 step "Kode baru"
+# The subshell's status is read afterwards, never tested directly: bash ignores errexit inside a command whose status
+# is tested (if, while, &&, ||), even when the subshell runs `set -e` itself, so a failed rsync, npm ci or web build
+# would count as success and the rollback below would never run.
 trap - ERR
-if ( set -e; trap - ERR; sync_source "$SOURCE_DIR"; build_panel ); then
-  trap 'on_error $LINENO "$BASH_COMMAND"' ERR
+set +e
+( set -e; sync_source "$SOURCE_DIR"; build_panel )
+BUILD_RC=$?
+set -e
+trap 'on_error $LINENO "$BASH_COMMAND"' ERR
+if [[ $BUILD_RC -eq 0 ]]; then
   ok "kode baru dibangun"
 else
-  trap 'on_error $LINENO "$BASH_COMMAND"' ERR
   rollback
-  die "build gagal; kode lama dipulihkan. Cadangan database: $BK"
+  die "build gagal (exit $BUILD_RC); kode lama dipulihkan. Cadangan database: $BK"
 fi
 
 if [[ $NO_RESTART -eq 1 ]]; then
@@ -124,6 +133,7 @@ isolate_webmail
 migrate_run_etc
 install -d -m 0755 /var/lib/krevia-acme /var/lib/krevia-acme/.well-known /var/lib/krevia-acme/.well-known/acme-challenge   # shared ACME webroot every vhost now points at
 [[ -f /etc/ufw/before.rules ]] && configure_smtp_egress
+( source "$SCRIPT_DIR/lib/configure.sh" && configure_mail_sender_policy ) || warn "kebijakan pengirim gagal diterapkan / sender policy not applied"
 [[ -f $SCRIPT_DIR/systemd/krevia-panel.service ]] && install -m 0644 "$SCRIPT_DIR/systemd/krevia-panel.service" /etc/systemd/system/krevia-panel.service
 systemctl daemon-reload
 systemctl restart krevia-panel
@@ -145,7 +155,7 @@ if RR_OUT=$(cd "$KP_APP_DIR" && KP_ENV_FILE="$KP_ENV_FILE_PATH" /usr/local/bin/n
   ok "vhost dirender ulang"
 else
   printf '%s\n' "$RR_OUT" | tail -n 15
-  warn "render ulang vhost ada yang gagal - jalankan manual: cd $KP_APP_DIR && node server/src/cli/rerender-vhosts.ts"
+  warn "render ulang vhost ada yang gagal - jalankan manual: cd $KP_APP_DIR && KP_ENV_FILE=$KP_ENV_FILE_PATH /usr/local/bin/node server/src/cli/rerender-vhosts.ts"
 fi
 echo
 echo "Update selesai / update complete: $OLD_VERSION -> $NEW_VERSION"

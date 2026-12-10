@@ -146,9 +146,9 @@ describe('server: hostname, nameservers, time, resolvers', () => {
     const bad = await t.as('superAdmin').put(`${A}/nameservers`, { ns1: 'ns1.krevia.id', ns2: 'ns1.krevia.id' });
     assert.equal(bad.status, 400);
     assert.equal((await t.as('superAdmin').put(`${A}/nameservers`, { ns1: 'x', ns2: 'ns2.krevia.id' })).status, 400);
-    const ok = await t.as('superAdmin').put(`${A}/nameservers`, { ns1: 'ns1.krevia.id', ns2: 'ns2.krevia.id', ns1_ip: '103.150.10.20', ns2_ip: '103.150.10.21' });
+    const ok = await t.as('superAdmin').put(`${A}/nameservers`, { ns1: 'ns1.krevia.id', ns2: 'ns2.krevia.id', ns1_ip: '203.0.113.20', ns2_ip: '203.0.113.21' });
     assert.equal(ok.status, 200);
-    assert.equal(ok.body.ns2_ip, '103.150.10.21');
+    assert.equal(ok.body.ns2_ip, '203.0.113.21');
     assert.equal((await t.as('superAdmin').put(`${A}/nameservers`, { ns1: 'ns1.krevia.id', ns2: 'ns2.krevia.id', ns1_ip: 'nope' })).status, 400);
   });
 
@@ -207,14 +207,14 @@ describe('server: IP addresses', () => {
   it('adds shared and dedicated addresses with validation', async () => {
     const c = (b: unknown) => t.as('superAdmin').post(`${A}/ips`, b);
     for (const bad of ['not-an-ip', '127.0.0.1', '0.0.0.0', '224.0.0.1', '::1', '']) assert.equal((await c({ address: bad })).status, 400, bad);
-    const shared = await c({ address: '103.150.10.31', is_shared: true, note: 'IP bersama' });
+    const shared = await c({ address: '203.0.113.31', is_shared: true, note: 'IP bersama' });
     assert.equal(shared.status, 201);
     sharedId = shared.body.id;
-    const ded = await c({ address: '103.150.10.32', is_shared: false, note: 'IP khusus' });
+    const ded = await c({ address: '203.0.113.32', is_shared: false, note: 'IP khusus' });
     assert.equal(ded.status, 201);
     assert.equal(ded.body.is_shared, false);
     freeId = ded.body.id;
-    assert.equal((await c({ address: '103.150.10.32' })).status, 409);
+    assert.equal((await c({ address: '203.0.113.32' })).status, 409);
     const v6 = await c({ address: '2001:0DB8:0:0:0:0:0:5', is_shared: true });
     assert.equal(v6.status, 201);
     assert.equal(v6.body.address, '2001:db8::5');
@@ -222,27 +222,27 @@ describe('server: IP addresses', () => {
   });
 
   it('can configure an address on an interface (netplan + ip addr add)', async () => {
-    const res = await t.as('superAdmin').post(`${A}/ips`, { address: '103.150.10.33', is_shared: false, configure: true, interface: 'eth0', prefix: 24 });
+    const res = await t.as('superAdmin').post(`${A}/ips`, { address: '203.0.113.33', is_shared: false, configure: true, interface: 'eth0', prefix: 24 });
     assert.equal(res.status, 201);
     assert.equal(res.body.bound, true);
     assert.equal(res.body.interface, 'eth0');
     const yaml = (await sys.readFile('/etc/netplan/60-krevia-ips.yaml')) ?? '';
-    assert.match(yaml, /- 103\.150\.10\.33\/24/);
-    assert.ok(commands('ip').some((c) => JSON.parse(c.args).join(' ') === 'addr add 103.150.10.33/24 dev eth0'));
+    assert.match(yaml, /- 203\.0\.113\.33\/24/);
+    assert.ok(commands('ip').some((c) => JSON.parse(c.args).join(' ') === 'addr add 203.0.113.33/24 dev eth0'));
     assert.ok(commands('netplan').length >= 1);
-    assert.equal((await t.as('superAdmin').post(`${A}/ips`, { address: '103.150.10.34', configure: true, interface: 'nope0' })).status, 400);
+    assert.equal((await t.as('superAdmin').post(`${A}/ips`, { address: '203.0.113.34', configure: true, interface: 'nope0' })).status, 400);
     // removing it again cleans netplan and the live address
     const del = await t.as('superAdmin').delete(`${A}/ips/${res.body.id}`);
     assert.equal(del.status, 200);
     assert.equal(await sys.exists('/etc/netplan/60-krevia-ips.yaml'), false);
-    assert.ok(commands('ip').some((c) => JSON.parse(c.args).join(' ') === 'addr del 103.150.10.33/24 dev eth0'));
+    assert.ok(commands('ip').some((c) => JSON.parse(c.args).join(' ') === 'addr del 203.0.113.33/24 dev eth0'));
   });
 
   it('filters and searches the pool', async () => {
     const free = await t.as('superAdmin').get(`${A}/ips?status=free`);
     assert.ok(free.body.items.every((i: any) => !i.is_shared && !i.account_id));
     assert.ok(free.body.items.some((i: any) => i.id === freeId));
-    const q = await t.as('superAdmin').get(`${A}/ips?search=103.150.10.31`);
+    const q = await t.as('superAdmin').get(`${A}/ips?search=203.0.113.31`);
     assert.equal(q.body.total, 1);
     assert.equal((await t.as('superAdmin').get(`${A}/ips?perPage=1&page=2`)).body.items.length, 1);
   });
@@ -263,17 +263,17 @@ describe('server: IP addresses', () => {
     const cmdsBefore = commands('nginx').length;
     const res = await t.as('superAdmin').post(`${A}/ips/${freeId}/assign`, { account_id: t.ids.account });
     assert.equal(res.status, 200);
-    assert.equal(res.body.account.ip_address, '103.150.10.32');
+    assert.equal(res.body.account.ip_address, '203.0.113.32');
     assert.equal(res.body.ip.account_id, t.ids.account);
-    assert.equal(db.get<any>('SELECT ip_address FROM accounts WHERE id = ?', t.ids.account).ip_address, '103.150.10.32');
+    assert.equal(db.get<any>('SELECT ip_address FROM accounts WHERE id = ?', t.ids.account).ip_address, '203.0.113.32');
     assert.ok(commands('nginx').length > cmdsBefore, 'nginx re-tested after the rebuild');
     const stale = db.get<any>(`SELECT COUNT(*) c FROM dns_records r JOIN dns_zones z ON z.id = r.zone_id WHERE z.account_id = ? AND r.type = 'A' AND r.content = ?`, t.ids.account, before);
     assert.equal(stale.c, 0);
-    const moved = db.get<any>(`SELECT COUNT(*) c FROM dns_records r JOIN dns_zones z ON z.id = r.zone_id WHERE z.account_id = ? AND r.type = 'A' AND r.content = '103.150.10.32'`, t.ids.account);
+    const moved = db.get<any>(`SELECT COUNT(*) c FROM dns_records r JOIN dns_zones z ON z.id = r.zone_id WHERE z.account_id = ? AND r.type = 'A' AND r.content = '203.0.113.32'`, t.ids.account);
     assert.ok(moved.c >= 1);
     assert.ok(audits('server.ip_assign').length >= 1);
     const info = await t.as('customer').get(`/api/accounts/${t.ids.account}/ip`);
-    assert.equal(info.body.address, '103.150.10.32');
+    assert.equal(info.body.address, '203.0.113.32');
     assert.equal(info.body.dedicated, true);
   });
 
@@ -283,7 +283,7 @@ describe('server: IP addresses', () => {
     const v6 = (await t.as('superAdmin').get(`${A}/ips?search=2001`)).body.items[0];
     assert.equal((await t.as('superAdmin').patch(`${A}/ips/${v6.id}`, { is_shared: false })).status, 200);
     assert.equal((await t.as('superAdmin').post(`${A}/ips/${v6.id}/assign`, { account_id: t.ids.accountGamma })).status, 400);
-    const spare = (await t.as('superAdmin').post(`${A}/ips`, { address: '103.150.10.35', is_shared: false })).body;
+    const spare = (await t.as('superAdmin').post(`${A}/ips`, { address: '203.0.113.35', is_shared: false })).body;
     // staff may still manage a suspended account (only customers are blocked by loadAccount)
     const susp = await t.as('superAdmin').post(`${A}/ips/${spare.id}/assign`, { account_id: t.ids.accountEpsilon });
     assert.equal(susp.status, 200);
@@ -311,7 +311,7 @@ describe('server: IP addresses', () => {
       assert.equal(ok.body.account.ip_address, spare.address);
       assert.equal((await t.as('admin').post(`${A}/ips/${spare.id}/release`, {})).status, 200);
       assert.equal(db.get<any>('SELECT ip_address FROM accounts WHERE id = ?', t.ids.accountBeta).ip_address, (await t.as('superAdmin').get(`${A}/ips`)).body.main_address);
-      assert.equal((await t.as('admin').post(`${A}/ips`, { address: '103.150.10.99' })).status, 403, 'creating IPs stays super admin only');
+      assert.equal((await t.as('admin').post(`${A}/ips`, { address: '203.0.113.99' })).status, 403, 'creating IPs stays super admin only');
       assert.equal((await t.as('admin').post(`${A}/ips/${spare.id}/assign`, { account_id: t.ids.accountEpsilon })).status, 404, 'other reseller account');
     } finally {
       db.run('UPDATE users SET permissions = ? WHERE id = ?', admin.permissions, t.ids.admin);

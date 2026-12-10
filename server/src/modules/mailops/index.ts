@@ -137,12 +137,12 @@ export default defineModule({
     const box = listMailboxes(account)[0];
     if (box) run(`INSERT OR IGNORE INTO mailops_spam_settings (account_id, target, enabled, threshold, move_to_junk, auto_delete, auto_delete_score) VALUES (?, ?, 1, 4, 1, 1, 12)`, account.id, box.address.toLowerCase());
     const lists: [string, string, string][] = [
-      ['allow', '@tokopedia.com', 'Notifikasi pesanan marketplace'],
-      ['allow', '@bca.co.id', 'Mutasi & notifikasi bank'],
-      ['allow', 'siti.rahayu@gmail.com', 'Klien tetap'],
-      ['deny', '@murah-banget-shop.biz', 'Spam promosi berulang'],
-      ['deny', '@cepat-kaya.top', 'Spam promosi berulang'],
-      ['deny', 'promo@big-sale-mail.ru', null as unknown as string],
+      ['allow', '@pasar-daring.example', 'Notifikasi pesanan marketplace'],
+      ['allow', '@bank-contoh.example', 'Mutasi & notifikasi bank'],
+      ['allow', 'siti.rahayu@example.com', 'Klien tetap'],
+      ['deny', '@murah-banget-shop.example', 'Spam promosi berulang'],
+      ['deny', '@cepat-kaya.example', 'Spam promosi berulang'],
+      ['deny', 'promo@big-sale-mail.example', null as unknown as string],
     ];
     for (const [kind, pattern, note] of lists) run('INSERT OR IGNORE INTO mailops_spam_lists (account_id, kind, pattern, note) VALUES (?, ?, ?, ?)', account.id, kind, pattern, note);
 
@@ -167,10 +167,10 @@ export default defineModule({
       const sender = box?.address ?? `info@${main?.name ?? account.primary_domain}`;
       const host = 'server1.krevia.id';
       const queue = [
-        { id: '4F7A2C91B0', q: 'deferred', rcpt: 'redaksi@kompas.com', subject: 'Siaran pers peluncuran produk', hrs: 3, reason: 'host mx.kompas.com[103.119.54.5] said: 451 4.7.1 Greylisted, please try again in 300 seconds (in reply to RCPT TO command)' },
-        { id: '8B31D6E4A2', q: 'deferred', rcpt: 'purchasing@pt-maju-jaya.co.id', subject: 'Penawaran harga Q4', hrs: 19, reason: 'connect to mail.pt-maju-jaya.co.id[36.91.40.12]:25: Connection timed out' },
-        { id: 'C20E55F7D9', q: 'deferred', rcpt: 'hrd@telkomsel.co.id', subject: 'Lamaran pekerjaan - Desain Grafis', hrs: 30, reason: 'host mx.telkomsel.co.id[202.3.219.10] said: 452 4.2.2 Mailbox full (in reply to RCPT TO command)' },
-        { id: 'D91A0B7E33', q: 'hold', rcpt: 'info@contoh-klien.id', subject: 'Draf kontrak kerja sama', hrs: 6, reason: '' },
+        { id: '4F7A2C91B0', q: 'deferred', rcpt: 'redaksi@media-berita.example', subject: 'Siaran pers peluncuran produk', hrs: 3, reason: 'host mx.media-berita.example[198.51.100.25] said: 451 4.7.1 Greylisted, please try again in 300 seconds (in reply to RCPT TO command)' },
+        { id: '8B31D6E4A2', q: 'deferred', rcpt: 'purchasing@pt-maju-jaya.example', subject: 'Penawaran harga Q4', hrs: 19, reason: 'connect to mail.pt-maju-jaya.example[198.51.100.40]:25: Connection timed out' },
+        { id: 'C20E55F7D9', q: 'deferred', rcpt: 'hrd@operator-seluler.example', subject: 'Lamaran pekerjaan - Desain Grafis', hrs: 30, reason: 'host mx.operator-seluler.example[198.51.100.53] said: 452 4.2.2 Mailbox full (in reply to RCPT TO command)' },
+        { id: 'D91A0B7E33', q: 'hold', rcpt: 'info@contoh-klien.example', subject: 'Draf kontrak kerja sama', hrs: 6, reason: '' },
       ];
       for (const m of queue) {
         const t = new Date(now.getTime() - m.hrs * 3600_000);

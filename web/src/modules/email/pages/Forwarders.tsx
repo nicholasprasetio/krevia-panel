@@ -172,7 +172,7 @@ function ForwarderForm({ state, onClose, overview }: { state: { type: 'address' 
           </FormField>
         ) : (
           <FormField label={t('Teruskan ke', 'Forward to')} error={form.errors.destinations} hint={t('Satu alamat per baris (maksimal 20). Boleh alamat di luar domain Anda.', 'One address per line (up to 20). Outside addresses are fine.')} required>
-            <Textarea rows={4} placeholder={'cs@domainanda.id\nbudi@gmail.com'} {...form.bind('destinations')} />
+            <Textarea rows={4} placeholder={'cs@domainanda.id\nbudi@example.com'} {...form.bind('destinations')} />
           </FormField>
         )}
       </div>

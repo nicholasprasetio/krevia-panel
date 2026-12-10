@@ -133,7 +133,7 @@ function CreateList({ overview, onClose, onCreated }: { overview?: Overview; onC
             ]} />
         </FormField>
         <FormField label={t('Anggota awal', 'Initial members')} error={form.errors.members} optional hint={t('Satu per baris: email atau "email, Nama". Bisa ditambah nanti.', 'One per line: email or "email, Name". You can add more later.')}>
-          <Textarea rows={4} placeholder={'siti@gmail.com, Siti\nbudi@yahoo.com'} {...form.bind('members')} />
+          <Textarea rows={4} placeholder={'siti@example.com, Siti\nbudi@example.net'} {...form.bind('members')} />
         </FormField>
       </div>
     </FormDialog>

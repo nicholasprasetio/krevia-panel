@@ -26,7 +26,7 @@ export function seedSettings(ctx: SeedContext) {
   patchSetting('panel' as any, { panel_url: 'https://panel.krevia.id' });
 
   // ---- audit log (≈ 60 entries over 30 days)
-  const ips = ['114.122.74.18', '180.244.160.9', '103.28.12.77', '36.72.215.40'];
+  const ips = ['198.51.100.74', '198.51.100.160', '198.51.100.127', '198.51.100.140']; // customers (RFC 5737)
   const events: { user: string; uid: number | null; account: number | null; action: string; target: string; details?: object; ip?: string }[] = [
     { user: 'demo', uid: owner, account: demo.id, action: 'auth.login', target: 'demo' },
     { user: 'demo', uid: owner, account: demo.id, action: 'email.account.create', target: 'info@krevia-demo.id', details: { quota_mb: 1024 } },
@@ -59,7 +59,7 @@ export function seedSettings(ctx: SeedContext) {
       action: ev.action,
       target: ev.target,
       details: ev.details ?? {},
-      ip: ev.user === 'superadmin' ? '103.150.10.5' : pickOne(ips),
+      ip: ev.user === 'superadmin' ? '203.0.113.5' : pickOne(ips),
       created_at: ago(Math.floor(i * 11.5 * 60 + rand() * 300)),
     });
   }
@@ -127,8 +127,8 @@ export function seedSettings(ctx: SeedContext) {
     ['demo@krevia.id', 'Sertifikat SSL krevia-demo.id berhasil diterbitkan', 'Situs Anda sekarang dapat diakses lewat HTTPS.', 'simulated', null],
     ['sari@krevia.id', 'Reset kata sandi panel', 'Klik tautan berikut untuk membuat kata sandi baru.', 'simulated', null],
     ['admin@krevia.id', 'Tugas gagal: Perbarui WordPress ke 6.8.1', 'Ruang disk tidak cukup untuk memperbarui.', 'simulated', null],
-    ['pelanggan@contoh.co.id', 'Tagihan hosting Desember 2026', 'Tagihan Anda jatuh tempo pada 20 Desember 2026.', 'failed', 'connect ECONNREFUSED 127.0.0.1:587'],
-    ['info@toko-maju.co.id', 'Selamat datang di Krevia Hosting', 'Akun hosting Anda sudah dibuat.', 'sent', null],
+    ['pelanggan@contoh.example', 'Tagihan hosting Desember 2026', 'Tagihan Anda jatuh tempo pada 20 Desember 2026.', 'failed', 'connect ECONNREFUSED 127.0.0.1:587'],
+    ['info@toko-maju.example', 'Selamat datang di Krevia Hosting', 'Akun hosting Anda sudah dibuat.', 'sent', null],
   ];
   const failedMailIds: number[] = [];
   mails.forEach(([to, subject, body, status, error], i) => {

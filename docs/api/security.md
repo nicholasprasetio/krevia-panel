@@ -41,7 +41,7 @@ Check keys: `2fa`, `ssl`, `https_redirect`, `modsecurity` (only when globally on
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/blocked-ips?search&page&perPage&sort=ip\|created_at\|note&order` | – | `{ items: [{ id, account_id, ip, note, created_by, created_at }], total, page, perPage, pages, limit: 1000 }` |
-| POST | `/blocked-ips` (201) | `{ ip, note? }` — `ip` = IPv4/IPv6, CIDR (`203.0.113.0/24`, normalised to the network address) or range `a.b.c.d-e.f.g.h` (<= 64 CIDR blocks) | `{ items: [added rows], skipped: [{ ip, reason: "duplicate" }] }`. 400 invalid / catch-all (`0.0.0.0/0`, `/3` and wider) / loopback / server IP; 409 single IP already blocked; 403 limit (1000). nginx reload failure rolls the rows back. |
+| POST | `/blocked-ips` (201) | `{ ip, note? }` — `ip` = IPv4/IPv6, CIDR (`192.0.2.0/24`, normalised to the network address) or range `a.b.c.d-e.f.g.h` (<= 64 CIDR blocks) | `{ items: [added rows], skipped: [{ ip, reason: "duplicate" }] }`. 400 invalid / catch-all (`0.0.0.0/0`, `/3` and wider) / loopback / server IP; 409 single IP already blocked; 403 limit (1000). nginx reload failure rolls the rows back. |
 | DELETE | `/blocked-ips/:id` | – | `{ ok: true }` (404 unknown) |
 | POST | `/blocked-ips/remove` | `{ ids: number[] (1-500) }` | `{ ok: true, removed }` |
 

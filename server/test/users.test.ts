@@ -662,7 +662,7 @@ describe('users: review hardening', () => {
 
   it('a reseller who owns accounts cannot be deleted by "move"; "terminate" runs as a job and cleans them up', async () => {
     const s = t.as('superAdmin');
-    const c = await s.post('/api/admin/resellers', { name: 'Joko Widodo', username: 'joko', email: 'joko@hosting.id', password: GOOD });
+    const c = await s.post('/api/admin/resellers', { name: 'Joko Santoso', username: 'joko', email: 'joko@hosting.id', password: GOOD });
     dbm.run('UPDATE accounts SET owner_id = ? WHERE id = ?', c.body.id, t.ids.accountZeta);
     assert.equal((await s.get(`/api/admin/resellers/${c.body.id}/delete-preview`)).body.owned_accounts, 1);
     const mv = await s.delete(`/api/admin/resellers/${c.body.id}`, { mode: 'move', confirm: 'joko' });

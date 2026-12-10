@@ -23,20 +23,23 @@ interface Plan {
   notes?: string;
 }
 
-const bank = (b: string, number: string, holder: string, branch = ''): ProfileData['bank_accounts'][number] => ({ id: newBankId(), bank: b, account_number: number, account_name: holder, branch, note: '', active: true });
+// Demo payment details are obviously fake (all-zero numbers, marked as examples): a public demo must never show a
+// real-looking bank account or tax ID next to a real company name, because a visitor could transfer money to it.
+const DEMO_BANK_NOTE = 'Rekening contoh, ganti di menu Tagihan > Rekening & QRIS.';
+const bank = (b: string, number: string, holder: string, branch = ''): ProfileData['bank_accounts'][number] => ({ id: newBankId(), bank: b, account_number: number, account_name: holder, branch, note: DEMO_BANK_NOTE, active: true });
 
 export function seedBilling(ctx: SeedContext) {
   const t = today();
   const oldest = addMonthsStr(t, -12);
   saveProfile(0, {
     company_name: 'PT Prasetio Kreasi Digital',
-    legal_address: 'Jl. Jenderal Sudirman Kav. 52-53, Senayan, Kebayoran Baru, Jakarta Selatan 12190',
-    npwp: '01.234.567.8-091.000',
+    legal_address: 'Jl. Contoh Raya No. 1, Jakarta Selatan (alamat contoh)',
+    npwp: '00.000.000.0-000.000',
     email: 'billing@krevia.id',
-    phone: '+62 21 5551 2345',
+    phone: '+62 21 0000 0000',
     instructions: 'Transfer sesuai nominal tagihan sampai digit terakhir, lalu unggah bukti transfer di halaman tagihan. Pembayaran dikonfirmasi maksimal 1 x 24 jam kerja.',
     footer_note: 'Terima kasih telah mempercayakan website Anda kepada Krevia Hosting.',
-    bank_accounts: [bank('BCA', '8830 123 456', 'PT Prasetio Kreasi Digital', 'KCU Sudirman'), bank('Bank Mandiri', '123-00-0987654-3', 'PT Prasetio Kreasi Digital'), bank('BRI', '0123-01-004567-30-8', 'PT Prasetio Kreasi Digital')],
+    bank_accounts: [bank('BCA', '000 000 0001', 'PT Prasetio Kreasi Digital'), bank('Bank Mandiri', '000-00-0000000-2', 'PT Prasetio Kreasi Digital'), bank('BRI', '0000-00-000000-00-3', 'PT Prasetio Kreasi Digital')],
     qris: null,
   });
   const reseller = ctx.admins[0];
@@ -46,10 +49,10 @@ export function seedBilling(ctx: SeedContext) {
       legal_address: 'Jl. Ahmad Yani No. 18, Surabaya 60234',
       npwp: '',
       email: reseller.email,
-      phone: '+62 31 5550 1122',
+      phone: '+62 31 0000 0001',
       instructions: 'Mohon konfirmasi lewat tiket setelah transfer.',
       footer_note: '',
-      bank_accounts: [bank('BNI', '0456 7788 99', reseller.company || 'Nusantara Web Studio')],
+      bank_accounts: [bank('BNI', '000 000 0004', reseller.company || 'Nusantara Web Studio')],
       qris: null,
     });
   }

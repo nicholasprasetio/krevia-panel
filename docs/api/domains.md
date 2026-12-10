@@ -75,7 +75,7 @@ Rules: names are lowercased/IDN-validated (`zDomain`); blocklist + reserved name
 ```json
 { "domain": "warungkopi.id", "checked_at": "2026-12-06 09:10:00", "simulated": true,
   "state": "ok|redirect|maintenance|suspended|error", "served": true,
-  "dns": { "ips": ["203.0.113.10"], "expected": ["203.0.113.10"], "points_here": true, "error": null },
+  "dns": { "ips": ["203.0.113.20"], "expected": ["203.0.113.20"], "points_here": true, "error": null },
   "http":  { "status": 200, "location": null, "server": "nginx", "time_ms": 12, "error": null },
   "https": { "status": 200, "location": null, "server": "nginx", "time_ms": 14, "error": null,
              "cert": { "valid_to": "2027-03-01 00:00:00", "issuer": "Let's Encrypt", "trusted": true, "error": null } },
@@ -157,7 +157,7 @@ Other modules can import `assertDomainAllowed(name, { override? })` and `checkDo
 - `sys.*` writes into `data/sandbox`: nginx confs under `data/sandbox/etc/nginx/sites-enabled/kp-<domain>.conf` (same name as on Linux) (readable via `GET .../nginx` for staff), docroot directories and pool files; `nginx -t` / `systemctl reload nginx` are recorded as rows in `system_commands` (`command`, `args`) and always succeed.
 - `POST .../check` returns `simulated: true`: DNS "points here", HTTP status computed from the same rules as nginx (503 for maintenance/suspended, redirect status + `Location` for matching redirects, 301 to `https://` when force-HTTPS and SSL, www canonicalisation), otherwise 200.
 - `POST /redirects/test` uses the same JS matcher as the real rule set, so it is accurate in both modes.
-- Demo seed: for `kreviademo` (customer `demo`): addon `tokoandi.id` (non-www), alias `tokoandi.com` (wildcard redirect to the main domain), subdomains `katalog.` (PHP 8.3), `shop.` (maintenance mode on with IP allowlist and a disabled redirect) and `blog.krevia-demo.id`, plus seasonal/old-URL redirects; other demo accounts get addons (`kopikita.id`, `batikpesona.co.id` with www mode, `warungsatepak-har.id`), subdomains and aliases. Seeding is idempotent.
+- Demo seed: for `kreviademo` (customer `demo`): addon `tokoandi.id` (non-www), alias `tokoandi.example` (wildcard redirect to the main domain), subdomains `katalog.` (PHP 8.3), `shop.` (maintenance mode on with IP allowlist and a disabled redirect) and `blog.krevia-demo.id`, plus seasonal/old-URL redirects; other demo accounts get addons (`kopikita.example`, `batikpesona.example` with www mode, `warungsatepak-har.id`), subdomains and aliases. Seeding is idempotent.
 
 ## Domain policy outside this module
 

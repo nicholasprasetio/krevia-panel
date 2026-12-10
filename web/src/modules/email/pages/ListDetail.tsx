@@ -108,7 +108,7 @@ function AddMembers({ url, base, accountId, onClose }: { url: string; base: stri
     <FormDialog open onOpenChange={(v) => { if (!v) onClose(); }} icon={Users} title={t('Tambah anggota', 'Add members')} submitLabel={count ? t(`Tambah ${count} anggota`, `Add ${count} member(s)`) : t('Tambah', 'Add')} submitting={form.submitting}
       onSubmit={form.handleSubmit(async (v) => { await add.mutateAsync({ members: parseMembers(v.text) }); onClose(); })}>
       <FormField label={t('Daftar email', 'Email list')} error={form.errors.text} hint={t('Satu per baris: email atau "email, Nama". Duplikat dilewati otomatis.', 'One per line: email or "email, Name". Duplicates are skipped.')}>
-        <Textarea autoFocus rows={8} mono placeholder={'siti@gmail.com, Siti\nbudi@yahoo.com'} {...form.bind('text')} />
+        <Textarea autoFocus rows={8} mono placeholder={'siti@example.com, Siti\nbudi@example.net'} {...form.bind('text')} />
       </FormField>
     </FormDialog>
   );

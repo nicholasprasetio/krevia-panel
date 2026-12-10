@@ -211,7 +211,9 @@ export function registerAdminRoutes(app: FastifyInstance) {
       }
       const dest = path.posix.join(target.home_dir, newRel!);
       const existing = await sys.readDir(dest).catch(() => [] as string[]);
-      if (existing.length) throw httpError.conflict({ id: `Folder tujuan ${newRel} di akun tujuan sudah berisi file.`, en: `The destination folder ${newRel} on the target account already contains files.` });
+      // a link (or file) at dest that is not a verified folder in the target home must not be replaced (N17)
+      const occupied = existing.length > 0 || ((await sys.lexists(dest)) && !(await sys.stat(dest))?.isDirectory());
+      if (occupied) throw httpError.conflict({ id: `Folder tujuan ${newRel} di akun tujuan sudah berisi file.`, en: `The destination folder ${newRel} on the target account already contains files.` });
     }
 
     // snapshot everything that the delete + create cycle would reset
@@ -232,8 +234,10 @@ export function registerAdminRoutes(app: FastifyInstance) {
       await sys.mkdir(path.posix.dirname(to));
       try {
         await sys.rename(from, to);
-      } catch {
-        // cross-filesystem homes: rename(2) fails with EXDEV, mv copies + removes
+      } catch (err) {
+        // cross-filesystem homes only: rename(2) fails with EXDEV, mv copies + removes. Any other error (for example
+        // UnsafeTenantPathError for a link out of a home, N17) must not be retried as a root mv through the same path.
+        if ((err as NodeJS.ErrnoException)?.code !== 'EXDEV') throw err;
         await sys.exec('mv', ['-T', '--', from, to], { accountId });
       }
       await sys.chown(to, owner, { recursive: true });

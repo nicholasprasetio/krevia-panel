@@ -9,7 +9,7 @@ import { addRemoteHost, createDatabase, createUser, getDb, refreshSize, reserveB
 import { simOpenInternal } from './sim.ts';
 
 const KOTA = ['Jakarta', 'Bandung', 'Surabaya', 'Medan', 'Semarang', 'Yogyakarta', 'Makassar', 'Denpasar', 'Palembang', 'Malang'];
-const NAMA = ['Andi Pratama', 'Siti Rahmawati', 'Budi Santoso', 'Dewi Lestari', 'Agus Wijaya', 'Rina Kartika', 'Hendra Gunawan', 'Putri Anggraini', 'Eko Prasetyo', 'Wulan Sari', 'Rizky Maulana', 'Maya Puspita', 'Dimas Saputra', 'Nur Hidayah', 'Fajar Nugroho'];
+const NAMA = ['Andi Pratama', 'Siti Rahmawati', 'Budi Santoso', 'Dewi Puspitasari', 'Agus Wijaya', 'Rina Kartika', 'Hendra Saputra', 'Putri Anggraini', 'Eko Prasetyo', 'Wulan Sari', 'Rizky Maulana', 'Maya Puspita', 'Dimas Saputra', 'Nur Hidayah', 'Fajar Nugroho'];
 const PRODUK: [string, string, number][] = [
   ['Kopi Arabika Gayo 250g', 'Kopi', 85000], ['Kopi Robusta Lampung 500g', 'Kopi', 72000], ['Teh Hitam Pagilaran 100g', 'Teh', 28000], ['Gula Aren Cair 500ml', 'Bahan Dapur', 36000],
   ['Batik Tulis Pekalongan', 'Fashion', 450000], ['Kemeja Batik Cap Pria', 'Fashion', 189000], ['Tas Anyaman Rotan', 'Kerajinan', 215000], ['Sambal Roa Manado 200g', 'Makanan', 45000],
@@ -44,7 +44,7 @@ function fillToko(db: DbRec, rand: () => number) {
     const ic = h.prepare('INSERT INTO pelanggan (nama, email, kota, telepon, terdaftar) VALUES (?, ?, ?, ?, ?)');
     for (let i = 0; i < 30; i++) {
       const nama = NAMA[i % NAMA.length] + (i >= NAMA.length ? ` ${i}` : '');
-      ic.run(nama, `${nama.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@contoh.co.id`, KOTA[Math.floor(rand() * KOTA.length)], `0812${String(10_000_000 + Math.floor(rand() * 89_999_999))}`, day(300 - i * 9));
+      ic.run(nama, `${nama.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@contoh.example`, KOTA[Math.floor(rand() * KOTA.length)], `0812${String(10_000_000 + Math.floor(rand() * 89_999_999))}`, day(300 - i * 9));
     }
     const io = h.prepare('INSERT INTO pesanan (pelanggan_id, tanggal, total, status, metode_bayar) VALUES (?, ?, ?, ?, ?)');
     const ii = h.prepare('INSERT INTO pesanan_item (pesanan_id, produk_id, jumlah, harga_satuan) VALUES (?, ?, ?, ?)');
@@ -133,8 +133,8 @@ export async function seedDemo(ctx: SeedContext): Promise<void> {
     await setGrant(wp, uWp, ['ALL']);
     await setGrant(toko, uRo, ['SELECT']);
     patchSetting<DbPolicy>('databases', { allow_remote: true }); // demo data only (sim): production starts with remote access closed
-    await addRemoteHost(main, 'mysql', '103.28.12.40', 'Kantor Jakarta');
-    await addRemoteHost(main, 'mysql', '202.51.100.17', 'Server staging');
+    await addRemoteHost(main, 'mysql', '198.51.100.30', 'Kantor Jakarta');
+    await addRemoteHost(main, 'mysql', '198.51.100.17', 'Server staging');
     for (const d of [toko, wp]) await refreshSize(getDb(d.id)!);
     // two backups of the shop database, one a few days old
     const b1 = await reserveBackup(getDb(toko.id)!, 'manual', 'Sebelum promo akhir tahun');

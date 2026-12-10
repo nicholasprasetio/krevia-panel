@@ -128,14 +128,21 @@ async function resolveOwner(owner: Owner): Promise<{ uid: number; gid: number }>
 // ---------------------------------------------------------------------------------------------
 // Tenant trees (N17). Everything at least two levels below the homes base (`/home/<user>/...`) belongs to a hosting
 // account, which can swap any folder for a symlink at any moment (cron, SSH, git deploy, an app, an archive). The
-// root-run panel must never follow such a link: missing folders are created with the account's own uid/gid, files are
-// created O_CREAT|O_EXCL|O_NOFOLLOW under a random name, and chmod/chown/read go through an fd whose real path
-// (/proc/self/fd) was verified to lie inside that account's home. A link inside the home stays usable (the fd then
-// still points at the tenant's own inode); a link leading out of the home is refused with UnsafeTenantPathError.
+// root-run panel must never follow such a link out of the home. Missing folders are created with the account's own
+// uid/gid. Every other root step starts from an O_PATH handle: taking one grants no read or write access and runs no
+// open handler, so no device, FIFO or socket is ever opened through a swapped link. The handle's real location (as the
+// kernel reports it in /proc/self/fd) must lie inside that account's home; only then does the panel act on
+// /proc/self/fd/<n>, which names exactly that inode: fstat, readdir, chmod and chown use it, reads reopen it, and new
+// files are created O_CREAT|O_EXCL|O_NOFOLLOW under a random name inside a verified folder handle and renamed within
+// it. A link inside the home stays usable (the handle then still points at the tenant's own inode); a link leading out
+// of the home is refused with UnsafeTenantPathError, and exists/stat/readDir report such a path as missing.
 // ---------------------------------------------------------------------------------------------
 const O_NOFOLLOW = fsc.O_NOFOLLOW ?? 0;
 const O_DIRECTORY = fsc.O_DIRECTORY ?? 0;
-const O_NONBLOCK = fsc.O_NONBLOCK ?? 0;
+/** Linux O_PATH (fs.constants does not export it); 0o10000000 on every Linux architecture Node.js supports. */
+const O_PATH = process.platform === 'linux' ? 0o10000000 : 0;
+
+type Handle = Awaited<ReturnType<typeof fs.open>>;
 
 export class UnsafeTenantPathError extends Error {
   readonly code = 'KP_TENANT_SYMLINK';
@@ -154,27 +161,77 @@ function tenantHomeOf(target: string): string | null {
   return segs.length >= 2 ? `${base}/${segs[0]}` : null;
 }
 
+/** `/proc/self/fd/<n>`: the inode behind a handle, reached without resolving any path again. */
+const fdPath = (fh: Handle) => `/proc/self/fd/${fh.fd}`;
+
+interface HandleOpts {
+  /** follow a final symlink (otherwise it is refused, also one that points inside the home) */
+  followLast?: boolean;
+  /** the target must be a folder (O_DIRECTORY) */
+  directory?: boolean;
+}
+
 /**
- * Open `p` and verify that the opened inode really lies inside `home`. A final symlink is not followed unless
- * `followLast` (only used with O_DIRECTORY, so no device or FIFO can ever be opened through a link).
+ * Take an O_PATH handle on `p` and verify that it lies inside `home`. The location checked is the kernel's own path of
+ * the opened inode (readlink of /proc/self/fd/<n>), compared as is: nothing is resolved a second time.
  */
-async function openInHome(p: string, home: string, flags: number, mode?: number, followLast = false) {
+async function pathInHome(p: string, home: string, opts: HandleOpts = {}): Promise<Handle> {
+  if (!O_PATH) throw new Error('Tenant file operations need Linux (O_PATH and /proc/self/fd)');
   const realHome = await fs.realpath(home);
-  let fh: Awaited<ReturnType<typeof fs.open>>;
+  let fh: Handle;
   try {
-    fh = await fs.open(p, followLast ? flags : flags | O_NOFOLLOW, mode);
+    fh = await fs.open(p, O_PATH | (opts.followLast ? 0 : O_NOFOLLOW) | (opts.directory ? O_DIRECTORY : 0));
   } catch (err: any) {
     if (err?.code === 'ELOOP') throw new UnsafeTenantPathError(p);
     throw err;
   }
   try {
-    const real = await fs.realpath(`/proc/self/fd/${fh.fd}`);
+    const real = await fs.readlink(fdPath(fh));
     if (real !== realHome && !real.startsWith(realHome + '/')) throw new UnsafeTenantPathError(p);
+    // O_PATH|O_NOFOLLOW hands out a final symlink itself where a plain open fails with ELOOP: refuse it the same way
+    if (!opts.followLast && (await fh.stat()).isSymbolicLink()) throw new UnsafeTenantPathError(p);
     return fh;
   } catch (err) {
     await fh.close().catch(() => {});
     throw err;
   }
+}
+
+/** Run `fn` with a verified O_PATH handle on `p` (see pathInHome) and close the handle afterwards. */
+async function withPathInHome<T>(p: string, home: string, opts: HandleOpts, fn: (fh: Handle) => Promise<T>): Promise<T> {
+  const fh = await pathInHome(p, home, opts);
+  try {
+    return await fn(fh);
+  } finally {
+    await fh.close().catch(() => {});
+  }
+}
+
+/** fstat through a verified handle (links inside the home followed); null when missing or when a link leads out of the home. */
+function statInHome(p: string, home: string): Promise<Stats | null> {
+  return withPathInHome(p, home, { followLast: true }, (fh) => fh.stat()).catch(() => null);
+}
+
+/**
+ * Open `p` with real access (`flags`) only once its O_PATH handle is verified: the reopen goes through
+ * /proc/self/fd/<n> and so reaches exactly the verified inode. Only regular files and folders are ever reopened.
+ */
+function openInHome(p: string, home: string, flags: number, followLast = false): Promise<Handle> {
+  return withPathInHome(p, home, { followLast, directory: (flags & O_DIRECTORY) !== 0 }, async (fh) => {
+    const st = await fh.stat();
+    if (!st.isFile() && !st.isDirectory()) throw Object.assign(new Error(`Not a regular file or folder: ${p}`), { code: 'KP_TENANT_FILETYPE' });
+    // the magic link is the final component, so O_NOFOLLOW would refuse it; O_CREAT/O_EXCL make no sense on an existing inode
+    return fs.open(fdPath(fh), flags & ~(O_NOFOLLOW | fsc.O_CREAT | fsc.O_EXCL));
+  });
+}
+
+/**
+ * Run `fn` with `/proc/self/fd/<dir>/<name>` for `p`, where <dir> is a verified handle on the folder of `p` (links
+ * inside the home followed): whatever `fn` creates, renames or removes there provably sits in the account home.
+ * `fn` must not follow the last component itself (O_CREAT|O_EXCL|O_NOFOLLOW, rename and unlink never do).
+ */
+function inHomeDir<T>(p: string, home: string, fn: (entry: string) => Promise<T>): Promise<T> {
+  return withPathInHome(path.posix.dirname(p), home, { followLast: true, directory: true }, (dir) => fn(`${fdPath(dir)}/${path.posix.basename(p)}`));
 }
 
 /** uid/gid of the account owning `home` (the home's parent belongs to root, so the tenant cannot swap the home itself). */
@@ -186,19 +243,38 @@ async function homeOwner(home: string): Promise<{ uid: number; gid: number }> {
 
 /** Create the missing folders of `dir` (inside `home`) with the account's own privileges, never as root through a link. */
 async function ensureTenantDir(dir: string, home: string, mode?: number): Promise<void> {
-  try {
-    // an existing folder (also one reached through a link) is used as is: every later root step is fd-verified
-    if ((await fs.stat(dir)).isDirectory()) return;
-    throw new UnsafeTenantPathError(dir); // a file sits where the folder should be
-  } catch (err: any) {
-    if (err?.code !== 'ENOENT') throw err;
-  }
-  if ((await fs.lstat(dir).catch(() => null))?.isSymbolicLink()) throw new UnsafeTenantPathError(dir); // dangling link
-  // always as the home's own uid:gid (no extra group such as www-data); the caller's owner is applied afterwards via a verified fd
+  // an existing folder (also one reached through a link inside the home) is used as is: every later root step is handle-verified
+  const st = await statInHome(dir, home);
+  if (st?.isDirectory()) return;
+  if (st) throw new UnsafeTenantPathError(dir); // a file sits where the folder should be
+  if ((await fs.lstat(dir).catch(() => null))?.isSymbolicLink()) throw new UnsafeTenantPathError(dir); // dangling link, or a link out of the home
+  // always as the home's own uid:gid (no extra group such as www-data); the caller's owner is applied afterwards via a verified handle
   const run = await homeOwner(home);
   const args = mode !== undefined ? ['-p', '-m', (mode & 0o7777).toString(8), '--', dir] : ['-p', '--', dir];
   const res = await rawExec('mkdir', args, { uid: run.uid, gid: run.gid });
   if (res.code !== 0) throw new SysError(describe('mkdir', args), res);
+}
+
+/**
+ * Replace `target` atomically: a fresh temp file (O_EXCL|O_NOFOLLOW, random name) gets the content, mode and owner
+ * through its fd, then rename() puts it in place. `target` is a plain path or `/proc/self/fd/<dir>/<name>`.
+ */
+async function writeAtomic(target: string, content: string | Buffer, mode: number | undefined, owner: { uid: number; gid: number } | null) {
+  const tmp = `${target}.kp-tmp-${randomBytes(8).toString('hex')}`;
+  const fh = await fs.open(tmp, fsc.O_WRONLY | fsc.O_CREAT | fsc.O_EXCL | O_NOFOLLOW, mode ?? 0o644);
+  try {
+    await fh.writeFile(content);
+    if (config.mode === 'linux') {
+      if (mode !== undefined) await fh.chmod(mode);
+      if (owner) await fh.chown(owner.uid, owner.gid);
+    }
+    await fh.close();
+    await fs.rename(tmp, target);
+  } catch (err) {
+    await fh.close().catch(() => {});
+    await fs.rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
 }
 
 function rawExec(cmd: string, args: string[], opts: ExecOptions = {}): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -396,13 +472,24 @@ export const sys = {
     });
   },
 
+  /** In a tenant tree (N17) the path is resolved through a verified handle: a link out of the account home reads as missing. */
   async exists(p: string): Promise<boolean> {
-    return existsSync(realPath(p));
+    const target = realPath(p);
+    const home = tenantHomeOf(target);
+    return home ? (await statInHome(target, home)) !== null : existsSync(target);
   },
 
+  /** True when anything sits at the path itself, a dangling link or a link out of a tenant home included (lstat). */
+  async lexists(p: string): Promise<boolean> {
+    return (await fs.lstat(realPath(p)).catch(() => null)) !== null;
+  },
+
+  /** stat() following links; in a tenant tree (N17) a link out of the account home reads as missing (null). */
   async stat(p: string): Promise<Stats | null> {
     try {
-      return await fs.stat(realPath(p));
+      const target = realPath(p);
+      const home = tenantHomeOf(target);
+      return home ? await statInHome(target, home) : await fs.stat(target);
     } catch {
       return null;
     }
@@ -413,8 +500,8 @@ export const sys = {
       const target = realPath(p);
       const home = tenantHomeOf(target);
       if (!home) return await fs.readFile(target, 'utf8');
-      // tenant tree: never read root-only files through a link the tenant swapped in (N17)
-      const fh = await openInHome(target, home, fsc.O_RDONLY | O_NONBLOCK);
+      // tenant tree: never read root-only files through a link the tenant swapped in (N17); a final link is refused
+      const fh = await openInHome(target, home, fsc.O_RDONLY);
       try {
         return await fh.readFile('utf8');
       } finally {
@@ -425,9 +512,14 @@ export const sys = {
     }
   },
 
+  /** Names in a folder; in a tenant tree (N17) a link out of the account home reads as missing ([]). */
   async readDir(p: string): Promise<string[]> {
     try {
-      return await fs.readdir(realPath(p));
+      const target = realPath(p);
+      const home = tenantHomeOf(target);
+      if (!home) return await fs.readdir(target);
+      // list the verified folder handle itself, never a path that a swapped link could redirect
+      return await withPathInHome(target, home, { followLast: true, directory: true }, (fh) => fs.readdir(fdPath(fh)));
     } catch {
       return [];
     }
@@ -436,7 +528,8 @@ export const sys = {
   /**
    * Atomically write a file: a fresh temp file (O_EXCL|O_NOFOLLOW, random name) gets the content, mode and owner through
    * its fd, then replaces the target with rename(). Nothing is ever followed: a symlink at the target is replaced, not
-   * written through, and in a tenant tree the temp file must provably sit inside the account home (N17).
+   * written through. In a tenant tree (N17) the temp file is created, and renamed, inside a verified handle on the
+   * folder, so neither step can land outside the account home.
    */
   async writeFile(p: string, content: string | Buffer, opts: { mode?: number; owner?: Owner; mkdir?: boolean } = {}) {
     const target = realPath(p);
@@ -446,22 +539,8 @@ export const sys = {
       if (home) await ensureTenantDir(path.posix.dirname(target), home);
       else await fs.mkdir(path.dirname(target), { recursive: true });
     }
-    const tmp = `${target}.kp-tmp-${randomBytes(8).toString('hex')}`;
-    const flags = fsc.O_WRONLY | fsc.O_CREAT | fsc.O_EXCL;
-    const fh = home ? await openInHome(tmp, home, flags, opts.mode ?? 0o644) : await fs.open(tmp, flags | O_NOFOLLOW, opts.mode ?? 0o644);
-    try {
-      await fh.writeFile(content);
-      if (config.mode === 'linux') {
-        if (opts.mode !== undefined) await fh.chmod(opts.mode);
-        if (owner) await fh.chown(owner.uid, owner.gid);
-      }
-      await fh.close();
-      await fs.rename(tmp, target);
-    } catch (err) {
-      await fh.close().catch(() => {});
-      await fs.rm(tmp, { force: true }).catch(() => {});
-      throw err;
-    }
+    if (home) return inHomeDir(target, home, (entry) => writeAtomic(entry, content, opts.mode, owner));
+    await writeAtomic(target, content, opts.mode, owner);
   },
 
   async appendFile(p: string, content: string) {
@@ -474,17 +553,14 @@ export const sys = {
     const target = realPath(p);
     const home = tenantHomeOf(target);
     if (home) {
-      // tenant tree (N17): create as the account, then chmod/chown through a verified fd (never a followed link)
+      // tenant tree (N17): create as the account, then chmod/chown through a verified handle (never a followed link)
       const owner = opts.owner !== undefined ? await resolveOwner(opts.owner) : null;
       await ensureTenantDir(target, home, opts.mode);
       if (opts.mode === undefined && !owner) return;
-      const fh = await openInHome(target, home, fsc.O_RDONLY | O_DIRECTORY, undefined, true);
-      try {
-        if (opts.mode !== undefined) await fh.chmod(opts.mode);
-        if (owner) await fh.chown(owner.uid, owner.gid);
-      } finally {
-        await fh.close().catch(() => {});
-      }
+      await withPathInHome(target, home, { followLast: true, directory: true }, async (fh) => {
+        if (opts.mode !== undefined) await fs.chmod(fdPath(fh), opts.mode);
+        if (owner) await fs.chown(fdPath(fh), owner.uid, owner.gid);
+      });
       return;
     }
     await fs.mkdir(target, { recursive: true, mode: opts.mode });
@@ -515,8 +591,15 @@ export const sys = {
   },
 
   async rename(from: string, to: string) {
-    await fs.mkdir(path.dirname(realPath(to)), { recursive: true });
-    await fs.rename(realPath(from), realPath(to));
+    const src = realPath(from);
+    const dst = realPath(to);
+    const srcHome = tenantHomeOf(src);
+    const dstHome = tenantHomeOf(dst);
+    if (dstHome) await ensureTenantDir(path.posix.dirname(dst), dstHome);
+    else await fs.mkdir(path.dirname(dst), { recursive: true });
+    // tenant tree (N17): a side inside a home is reached through a verified folder handle; rename(2) never follows the last component
+    const via = (p: string, home: string | null, fn: (q: string) => Promise<void>) => (home ? inHomeDir(p, home, fn) : fn(p));
+    await via(src, srcHome, (a) => via(dst, dstHome, (b) => fs.rename(a, b)));
   },
 
   async copyFile(from: string, to: string) {
@@ -527,20 +610,21 @@ export const sys = {
   async chown(p: string, owner: Owner, opts: { recursive?: boolean } = {}) {
     if (config.mode !== 'linux') return;
     const { uid, gid } = await resolveOwner(owner);
-    if (opts.recursive) {
-      // -R without -H/-L never traverses symlinks and changes the links themselves
-      await sys.exec('chown', ['-R', `${uid}:${gid}`, p]);
-      return;
-    }
     const target = realPath(p);
     const home = tenantHomeOf(target);
-    if (!home) return void (await fs.chown(target, uid, gid));
-    const fh = await openInHome(target, home, fsc.O_RDONLY | O_NONBLOCK);
-    try {
-      await fh.chown(uid, gid);
-    } finally {
-      await fh.close().catch(() => {});
+    if (opts.recursive) {
+      // -R without -H/-L never traverses symlinks and changes the links themselves
+      if (!home) return void (await sys.exec('chown', ['-R', `${uid}:${gid}`, p]));
+      // tenant tree (N17): the walk starts at the verified handle (the command's working folder), not at a path that a
+      // link swapped in above it could redirect; a final symlink is refused
+      return withPathInHome(target, home, {}, async (fh) => {
+        if (!(await fh.stat()).isDirectory()) return void (await fs.chown(fdPath(fh), uid, gid));
+        await sys.exec('chown', ['-R', `${uid}:${gid}`, '.'], { cwd: fdPath(fh) });
+      });
     }
+    if (!home) return void (await fs.chown(target, uid, gid));
+    // tenant tree (N17): chown(2) of /proc/self/fd/<n> changes exactly the verified inode and opens nothing
+    await withPathInHome(target, home, {}, (fh) => fs.chown(fdPath(fh), uid, gid));
   },
 
   async chmod(p: string, mode: number) {
@@ -548,12 +632,8 @@ export const sys = {
     const target = realPath(p);
     const home = tenantHomeOf(target);
     if (!home) return void (await fs.chmod(target, mode));
-    const fh = await openInHome(target, home, fsc.O_RDONLY | O_NONBLOCK);
-    try {
-      await fh.chmod(mode);
-    } finally {
-      await fh.close().catch(() => {});
-    }
+    // tenant tree (N17): chmod(2) of /proc/self/fd/<n> changes exactly the verified inode and opens nothing
+    await withPathInHome(target, home, {}, (fh) => fs.chmod(fdPath(fh), mode));
   },
 
   /** Resolve uid/gid of a system user (linux) — sim mode returns fake ids. */

@@ -17,9 +17,9 @@ export async function seedUsers(ctx: SeedContext): Promise<void> {
 
   if (demo) {
     if (!hasContacts(demo.id)) {
-      insert('user_contacts', { user_id: demo.id, name: demo.name, email: 'andi@krevia-demo.id', phone: '+62 812-3456-7801', role: 'owner', notes: 'Pemilik usaha. Lebih mudah dihubungi lewat WhatsApp pada jam kerja.' });
-      insert('user_contacts', { user_id: demo.id, name: 'Rina Wulandari', email: 'keuangan@krevia-demo.id', phone: '+62 811-2233-4455', role: 'billing', notes: 'Bagian keuangan, penerima faktur setiap bulan.' });
-      insert('user_contacts', { user_id: demo.id, name: 'Budi Santoso', email: 'budi@krevia-demo.id', phone: '+62 857-9988-1122', role: 'technical', notes: 'Pengembang web lepas yang mengelola WordPress toko online.' });
+      insert('user_contacts', { user_id: demo.id, name: demo.name, email: 'andi@krevia-demo.id', phone: '+62 812-0000-0001', role: 'owner', notes: 'Pemilik usaha. Lebih mudah dihubungi lewat WhatsApp pada jam kerja.' });
+      insert('user_contacts', { user_id: demo.id, name: 'Rina Wulandari', email: 'keuangan@krevia-demo.id', phone: '+62 811-0000-0002', role: 'billing', notes: 'Bagian keuangan, penerima faktur setiap bulan.' });
+      insert('user_contacts', { user_id: demo.id, name: 'Budi Santoso', email: 'budi@krevia-demo.id', phone: '+62 857-0000-0003', role: 'technical', notes: 'Pengembang web lepas yang mengelola WordPress toko online.' });
     }
     if (!hasNotes(demo.id)) {
       insert('user_notes', { user_id: demo.id, author_id: author.id, author_name: authorName, body: 'Pelanggan sejak 2023. Paket Bisnis, perpanjangan tahunan dibayar tepat waktu. Prioritaskan bila membuka tiket.', pinned: 1, created_at: daysAgo(120) });
@@ -30,9 +30,9 @@ export async function seedUsers(ctx: SeedContext): Promise<void> {
 
   const others = ctx.customers.filter((c) => c.id !== demo?.id).slice(0, 3);
   const samples = [
-    { role: 'billing' as const, name: 'Dewi Lestari', email: 'dewi.lestari@example.co.id', phone: '+62 813-4455-6677', notes: 'Penagihan dikirim ke email ini.' },
-    { role: 'technical' as const, name: 'Agus Hartono', email: 'agus@example.co.id', phone: '+62 821-1000-2345', notes: 'Admin IT, tersedia pukul 09.00-17.00 WIB.' },
-    { role: 'owner' as const, name: 'Siti Nurhaliza', email: 'siti@example.co.id', phone: '+62 878-5566-7788', notes: null },
+    { role: 'billing' as const, name: 'Dewi Puspitasari', email: 'dewi.puspitasari@example.com', phone: '+62 813-0000-0004', notes: 'Penagihan dikirim ke email ini.' },
+    { role: 'technical' as const, name: 'Agus Hartono', email: 'agus.hartono@example.net', phone: '+62 821-0000-0005', notes: 'Admin IT, tersedia pukul 09.00-17.00 WIB.' },
+    { role: 'owner' as const, name: 'Siti Nurjanah', email: 'siti.nurjanah@example.org', phone: '+62 878-0000-0006', notes: null },
   ];
   others.forEach((c, i) => {
     if (!hasContacts(c.id)) insert('user_contacts', { user_id: c.id, ...samples[i % samples.length] });

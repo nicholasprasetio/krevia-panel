@@ -211,8 +211,9 @@ export const SIM_TIMERS = [
   { unit: 'certbot.timer', next: 'in 6 h', last: '6 h ago', activates: 'certbot.service' },
 ];
 
-const IPS = ['36.71.12.8', '114.122.45.200', '103.28.12.77', '182.253.9.14', '36.82.101.5', '125.160.33.18', '180.244.65.9', '202.67.40.12'];
-const DOMAINS = ['krevia-demo.id', 'tokokopi.co.id', 'batikpedia.com', 'sekolahku.sch.id'];
+// documentation addresses (RFC 5737) and the seeded demo domains: no real host or business appears in the sample logs
+const IPS = ['198.51.100.8', '198.51.100.200', '198.51.100.127', '198.51.100.14', '198.51.100.105', '198.51.100.33', '198.51.100.65', '198.51.100.112'];
+const DOMAINS = ['krevia-demo.id', 'tokoandi.id', 'batikpesona.example', 'sdharapanbangsa.example'];
 
 /** Generate a plausible log file body for a log key. Deterministic per key; timestamps end at "now". */
 export function simLogContent(key: string, lines = 320): string {
@@ -247,8 +248,8 @@ export function simLogContent(key: string, lines = 320): string {
       case 'mail-error':
         out.push(pick([
           `${iso} ${host} postfix/smtpd[${2000 + Math.floor(r() * 5000)}]: connect from unknown[${ip}]`,
-          `${iso} ${host} postfix/smtp[${2000 + Math.floor(r() * 5000)}]: A1B2C3D4E5: to=<budi@${dom}>, relay=gmail-smtp-in.l.google.com[142.250.4.27]:25, delay=1.4, status=sent (250 2.0.0 OK)`,
-          `${iso} ${host} dovecot: imap-login: Login: user=<info@${dom}>, method=PLAIN, rip=${ip}, lip=103.150.10.20, TLS`,
+          `${iso} ${host} postfix/smtp[${2000 + Math.floor(r() * 5000)}]: A1B2C3D4E5: to=<budi@${dom}>, relay=mx1.surel-gratis.example[198.51.100.61]:25, delay=1.4, status=sent (250 2.0.0 OK)`,
+          `${iso} ${host} dovecot: imap-login: Login: user=<info@${dom}>, method=PLAIN, rip=${ip}, lip=203.0.113.20, TLS`,
           `${iso} ${host} postfix/smtpd[${2000 + Math.floor(r() * 5000)}]: NOQUEUE: reject: RCPT from unknown[${ip}]: 554 5.7.1 Relay access denied`,
         ]));
         break;
@@ -262,7 +263,7 @@ export function simLogContent(key: string, lines = 320): string {
         out.push(i % 5 === 0 ? `Start-Date: ${iso.slice(0, 10)}  ${iso.slice(11, 19)}` : `Upgrade: ${pick(['openssl:amd64 (3.5.3, 3.5.4)', 'curl:amd64 (8.16.0, 8.17.0)', 'tzdata:amd64 (2025c, 2026a)'])}`);
         break;
       default:
-        out.push(`${syslogTs} ${host} ${pick(['systemd[1]: Started Daily apt download activities.', 'CRON[1234]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)', 'systemd[1]: logrotate.service: Deactivated successfully.', 'kernel: [UFW BLOCK] IN=eth0 OUT= SRC=' + ip + ' DST=103.150.10.20 PROTO=TCP DPT=23', 'systemd-resolved[612]: Using degraded feature set UDP instead of UDP+EDNS0 for DNS server 1.1.1.1.'])}`);
+        out.push(`${syslogTs} ${host} ${pick(['systemd[1]: Started Daily apt download activities.', 'CRON[1234]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)', 'systemd[1]: logrotate.service: Deactivated successfully.', 'kernel: [UFW BLOCK] IN=eth0 OUT= SRC=' + ip + ' DST=203.0.113.20 PROTO=TCP DPT=23', 'systemd-resolved[612]: Using degraded feature set UDP instead of UDP+EDNS0 for DNS server 1.1.1.1.'])}`);
     }
   }
   return out.join('\n') + '\n';

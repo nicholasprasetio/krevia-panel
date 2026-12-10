@@ -84,11 +84,11 @@ describe('me: profile & preferences', () => {
 
   test('update name/phone/company/address and clear optional fields', async () => {
     const c = await loginAs('dewi');
-    const res = await c.patch('/api/me/profile', { name: 'Dewi Lestari', phone: '+62 812-3456-7890', company: 'CV Lestari Jaya', address: 'Jl. Merdeka No. 10, Bandung' });
+    const res = await c.patch('/api/me/profile', { name: 'Dewi Puspitasari', phone: '+62 812-3456-7890', company: 'CV Puspita Jaya', address: 'Jl. Merdeka No. 10, Bandung' });
     assert.equal(res.status, 200, res.raw);
-    assert.equal(res.body.user.name, 'Dewi Lestari');
+    assert.equal(res.body.user.name, 'Dewi Puspitasari');
     assert.equal(res.body.user.phone, '+62 812-3456-7890');
-    assert.equal(res.body.user.company, 'CV Lestari Jaya');
+    assert.equal(res.body.user.company, 'CV Puspita Jaya');
     const cleared = await c.patch('/api/me/profile', { company: '', address: null });
     assert.equal(cleared.status, 200);
     assert.equal(cleared.body.user.company, null);

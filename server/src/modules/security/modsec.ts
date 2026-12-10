@@ -119,7 +119,7 @@ export function seedModsecEvents(accountId: number, host: string, rand: () => nu
     [913100, 'Found User-Agent associated with security scanner'],
   ];
   const uris = ['/wp-login.php?log=admin%27%20OR%201=1', '/index.php?id=1%20UNION%20SELECT%201,2', '/?s=<script>alert(1)</script>', '/../../etc/passwd', '/xmlrpc.php'];
-  const ips = ['45.155.205.12', '185.220.101.7', '103.28.12.45', '91.240.118.33', '194.26.135.99'];
+  const ips = ['192.0.2.12', '192.0.2.39', '192.0.2.101', '192.0.2.118', '192.0.2.99'];
   for (let i = 0; i < 8; i++) {
     const r = rules[Math.floor(rand() * rules.length)];
     insert('sec_modsec_events', {

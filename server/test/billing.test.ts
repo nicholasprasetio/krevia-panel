@@ -121,15 +121,15 @@ describe('billing: payment profile', () => {
     const bad = await t.as('superAdmin').put(`${A}/profile`, { bank_accounts: [{ bank: 'BCA', account_number: '12$%', account_name: 'PT Prasetio Kreasi Digital' }] });
     assert.equal(bad.status, 400);
     const ok = await t.as('superAdmin').put(`${A}/profile`, {
-      company_name: 'PT Prasetio Kreasi Digital', npwp: '01.234.567.8-091.000', instructions: 'Transfer sesuai nominal.',
-      bank_accounts: [{ bank: 'BCA', account_number: '8830123456', account_name: 'PT Prasetio Kreasi Digital' }],
+      company_name: 'PT Prasetio Kreasi Digital', npwp: '00.000.000.0-000.000', instructions: 'Transfer sesuai nominal.',
+      bank_accounts: [{ bank: 'BCA', account_number: '0000000001', account_name: 'PT Prasetio Kreasi Digital' }],
     });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.bank_accounts.length, 1);
     assert.match(ok.body.bank_accounts[0].id, /^[a-f0-9]{8}$/);
   });
   it('a reseller keeps a separate profile and customers see their own seller', async () => {
-    const res = await t.as('admin').put(`${A}/profile`, { bank_accounts: [{ bank: 'BNI', account_number: '0456778899', account_name: 'Nusantara Web Studio' }] });
+    const res = await t.as('admin').put(`${A}/profile`, { bank_accounts: [{ bank: 'BNI', account_number: '0000000004', account_name: 'Nusantara Web Studio' }] });
     assert.equal(res.status, 200);
     const mine = await t.as('customer').get(`${ME}/payment-info`);
     assert.equal(mine.status, 200);
@@ -155,7 +155,7 @@ describe('billing: payment profile', () => {
     const i = await mk();
     const html = await t.as('customer').get(`/api/billing/invoices/${i.id}/print`);
     assert.match(html.raw, /data:image\/png;base64,/);
-    assert.match(html.raw, /8830123456/);
+    assert.match(html.raw, /<b>BCA<\/b> 0000000001</);
     assert.equal((await t.as('superAdmin').delete(`${A}/profile/qris`)).status, 200);
     assert.equal((await t.as('superAdmin').delete(`${A}/profile/qris`)).status, 404);
   });

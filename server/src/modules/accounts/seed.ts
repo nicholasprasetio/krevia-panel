@@ -59,11 +59,11 @@ export async function seedAccounts(ctx: SeedContext) {
       due: 9, notes: 'Toko kopi online. Pelanggan minta pindahan dari hosting lama (sudah selesai).',
     },
     {
-      username: 'klinikceria', domain: 'klinikceria.co.id', owner: user('toko'), reseller: null, pkg: premium, php: '8.4',
+      username: 'klinikceria', domain: 'klinikceria.example', owner: user('toko'), reseller: null, pkg: premium, php: '8.4',
       due: 17, notes: 'Klinik gigi - email pasien wajib terenkripsi (TLS). Hubungi Ibu Ratna untuk perpanjangan.',
     },
     {
-      username: 'sdharapan', domain: 'sdharapanbangsa.sch.id', owner: user('agus'), reseller: ctx.admins[1] ?? null, pkg: byName('Starter'), php: '8.2',
+      username: 'sdharapan', domain: 'sdharapanbangsa.example', owner: user('agus'), reseller: ctx.admins[1] ?? null, pkg: byName('Starter'), php: '8.2',
       due: 24, notes: 'Website sekolah. Diskon yayasan 20%.',
     },
   ];
@@ -108,7 +108,7 @@ export async function seedAccounts(ctx: SeedContext) {
     const sa = ctx.superAdmin;
     const row = (days: number, action: string, target: string, details: Record<string, unknown>, who = sa) =>
       insert('audit_log', {
-        user_id: who.id, username: who.username, account_id: main.id, action, target, details, ip: '103.150.10.5', created_at: daysAgo(days),
+        user_id: who.id, username: who.username, account_id: main.id, action, target, details, ip: '203.0.113.5', created_at: daysAgo(days),
       });
     row(120, 'accounts.create', main.username, { domain: main.primary_domain, package: 'Starter', owner: 'demo', new_owner: true });
     row(70, 'accounts.package', main.username, { from: 'Starter', to: 'Bisnis', forced: false, php_version_changed: null, overrides_cleared: false });

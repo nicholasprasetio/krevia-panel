@@ -25,8 +25,18 @@ function loadEnvFile(path: string) {
     if (process.env[m[1]] === undefined) process.env[m[1]] = value;
   }
 }
-loadEnvFile(join(repoRoot, '.env'));
-if (process.env.KP_ENV_FILE) loadEnvFile(process.env.KP_ENV_FILE);
+// <repo>/.env is a development convenience only. A server is configured by /etc/krevia/krevia.env alone: systemd
+// loads it for the service (EnvironmentFile, which sets KP_MODE=linux) and the CLI tools get it as KP_ENV_FILE.
+// A stray .env in the app folder must never override or extend that configuration, so it is skipped in both cases.
+const envFile = process.env.KP_ENV_FILE;
+const devEnvFile = join(repoRoot, '.env');
+if (!envFile && process.env.KP_MODE !== 'linux') loadEnvFile(devEnvFile);
+else if (existsSync(devEnvFile)) console.warn(`[krevia] ${devEnvFile} diabaikan: konfigurasi server dibaca dari ${envFile ?? 'environment (krevia.env)'}.`);
+if (envFile) {
+  // a missing file would leave every setting at its simulation default (database in <repo>/data): stop instead
+  if (!existsSync(envFile)) throw new Error(`KP_ENV_FILE=${envFile}: berkas tidak ada / file not found. Tanpa berkas itu semua pengaturan kembali ke nilai simulasi / without it every setting falls back to the simulation defaults.`);
+  loadEnvFile(envFile);
+}
 
 const env = process.env;
 const dataDir = resolve(env.KP_DATA_DIR ?? join(repoRoot, 'data'));

@@ -130,7 +130,7 @@ export type RecordType = (typeof RECORD_TYPES)[number];
 
 /** Plain-language names for record types (shown in the type picker). */
 export const TYPE_INFO: Record<string, { id: string; en: string; hintId: string; hintEn: string }> = {
-  A: { id: 'Alamat IPv4', en: 'IPv4 address', hintId: 'Mengarahkan nama ke alamat IP server, mis. 103.150.10.20.', hintEn: 'Points a name to a server IP address, e.g. 103.150.10.20.' },
+  A: { id: 'Alamat IPv4', en: 'IPv4 address', hintId: 'Mengarahkan nama ke alamat IP server, mis. 203.0.113.20.', hintEn: 'Points a name to a server IP address, e.g. 203.0.113.20.' },
   AAAA: { id: 'Alamat IPv6', en: 'IPv6 address', hintId: 'Seperti A, tetapi untuk alamat IPv6.', hintEn: 'Like A, but for IPv6 addresses.' },
   CNAME: { id: 'Alias (CNAME)', en: 'Alias (CNAME)', hintId: 'Membuat nama menjadi alias dari nama lain, mis. toko → toko.shopify.com.', hintEn: 'Makes a name an alias of another name, e.g. shop → shop.shopify.com.' },
   MX: { id: 'Server email (MX)', en: 'Mail server (MX)', hintId: 'Menentukan server yang menerima email domain ini. Angka kecil = prioritas tinggi.', hintEn: 'Which servers receive email for this domain. Lower number = higher priority.' },
@@ -276,7 +276,7 @@ export function checkDomain(v: string, required = true): string | undefined {
 export function checkIp(v: string, required = false): string | undefined {
   const s = v.trim();
   if (!s) return required ? requiredMsg() : undefined;
-  if (!isIp(s)) return t('Bukan alamat IP yang valid, contoh: 103.150.10.20', 'Not a valid IP address, e.g. 103.150.10.20');
+  if (!isIp(s)) return t('Bukan alamat IP yang valid, contoh: 203.0.113.20', 'Not a valid IP address, e.g. 203.0.113.20');
   return undefined;
 }
 

@@ -147,6 +147,32 @@ curl -sk -m 30 --ssl-reqd "smtp://127.0.0.1:587" --user "info@$DOMAIN:$MB_PASS" 
 check "submission 587: forged sender rejected" "$([[ $? -ne 0 ]]; echo $?)" "$(head -c 200 /tmp/kp-smoke-smtp2)"
 curl -sk -m 30 --ssl "smtps://127.0.0.1:465" --user "info@$DOMAIN:$MB_PASS" --mail-from "forged@$DOMAIN" --mail-rcpt "info@$DOMAIN" -T /tmp/kp-smoke-msg >/tmp/kp-smoke-smtp3 2>&1
 check "smtps 465: forged sender rejected" "$([[ $? -ne 0 ]]; echo $?)" "$(head -c 200 /tmp/kp-smoke-smtp3)"
+curl -sk -m 30 --ssl-reqd "smtp://127.0.0.1:587" --user "info@$DOMAIN:$MB_PASS" --mail-from "someone@example.net" --mail-rcpt "info@$DOMAIN" -T /tmp/kp-smoke-msg >/dev/null 2>&1; SMTP_RC=$?
+check "submission 587: external envelope sender rejected at RCPT (curl $SMTP_RC)" "$([[ $SMTP_RC == 55 ]]; echo $?)"
+# header From (rspamd prefilter, configure_mail_sender_policy): Postfix checks only the envelope sender, so the header
+# From must be the SMTP login as well (case-insensitive, display name allowed). The null sender <> stays allowed but
+# needs the own From too. A refused message gets 554 after DATA (curl exit 8) and is never delivered.
+check "rspamd sender policy installed (local.d/rspamd.lua)" "$(grep -qs KREVIA_AUTH_FROM_MISMATCH /etc/rspamd/local.d/rspamd.lua; echo $?)"
+SUB_T0=$(date +%s)
+smtp_rc() { # <url> <subject> <header From> [envelope sender; none = null sender <>]  -> curl exit code
+  printf 'From: %s\nTo: info@%s\nSubject: %s\n\nhi\n' "$3" "$DOMAIN" "$2" >/tmp/kp-smoke-hdr
+  curl -sk -m 30 --ssl-reqd "$1" --user "info@$DOMAIN:$MB_PASS" ${4:+--mail-from "$4"} --mail-rcpt "info@$DOMAIN" -T /tmp/kp-smoke-hdr >/dev/null 2>&1; echo $?
+}
+SMTP_RC=$(smtp_rc smtp://127.0.0.1:587 "smoke hdr forged 587" "\"Boss\" <ceo@$DOMAIN>" "info@$DOMAIN")
+check "submission 587: forged header From rejected (curl $SMTP_RC)" "$([[ $SMTP_RC == 8 ]]; echo $?)"
+SMTP_RC=$(smtp_rc smtps://127.0.0.1:465 "smoke hdr forged 465" "ceo@example.net" "info@$DOMAIN")
+check "smtps 465: forged header From rejected (curl $SMTP_RC)" "$([[ $SMTP_RC == 8 ]]; echo $?)"
+SMTP_RC=$(smtp_rc smtps://127.0.0.1:465 "smoke hdr own 465" "\"Info Desk\" <INFO@$DOMAIN>" "info@$DOMAIN")
+check "smtps 465: own header From with display name accepted (curl $SMTP_RC)" "$([[ $SMTP_RC == 0 ]]; echo $?)"
+SMTP_RC=$(smtp_rc smtp://127.0.0.1:587 "smoke hdr null own" "info@$DOMAIN")
+check "submission 587: null sender <> with own header From accepted (curl $SMTP_RC)" "$([[ $SMTP_RC == 0 ]]; echo $?)"
+SMTP_RC=$(smtp_rc smtp://127.0.0.1:587 "smoke hdr null forged" "ceo@$DOMAIN")
+check "submission 587: null sender <> with forged header From rejected (curl $SMTP_RC)" "$([[ $SMTP_RC == 8 ]]; echo $?)"
+rm -f /tmp/kp-smoke-hdr
+INBOX=/home/$U/mail/$DOMAIN/info
+for i in $(seq 1 20); do [[ $(grep -ls '^Subject: smoke hdr own 465\|^Subject: smoke hdr null own' "$INBOX"/new/* "$INBOX"/cur/* | wc -l) -ge 2 ]] && break; sleep 1; done
+check "accepted messages delivered, forged header From never delivered" "$([[ $(grep -ls '^Subject: smoke hdr own 465\|^Subject: smoke hdr null own' "$INBOX"/new/* "$INBOX"/cur/* | wc -l) -ge 2 && -z $(grep -ls '^Subject: smoke hdr forged\|^Subject: smoke hdr null forged' "$INBOX"/new/* "$INBOX"/cur/*) ]]; echo $?)"
+check "postfix log: the 3 refusals are milter-rejects of the sender policy" "$([[ $(journalctl -q -o cat --since "@$SUB_T0" 2>/dev/null | grep -c "milter-reject: END-OF-MESSAGE.*SMTP login.*to=<info@$DOMAIN>") -ge 3 ]]; echo $?)"
 
 # IMAPS + Roundcube webmail login (hostname vhost on 443, PHP 8.5, IMAP/SMTP over TLS on localhost)
 curl -sk -m 20 "imaps://127.0.0.1/" --user "info@$DOMAIN:$MB_PASS" >/tmp/kp-smoke-imap 2>&1; check "IMAPS login (993)" "$?" "$(head -c 150 /tmp/kp-smoke-imap)"

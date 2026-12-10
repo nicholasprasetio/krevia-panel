@@ -146,7 +146,7 @@ export default defineModule({
   "id": 1, "username": "kreviademo", "primary_domain": "krevia-demo.id", "status": "active", "suspend_reason": null,
   "owner": { "id": 4, "username": "demo", "name": "Andi Pratama", "email": "…" },
   "reseller": null, "package": { "id": 2, "name": "Bisnis" },
-  "php_version": "8.4", "ip_address": "103.150.10.20", "home_dir": "/home/kreviademo", "shell_access": true,
+  "php_version": "8.4", "ip_address": "203.0.113.20", "home_dir": "/home/kreviademo", "shell_access": true,
   "created_at": "…", "next_due_date": "2026-12-20",
   "limits": { "disk_mb": 10240, "bandwidth_mb": 102400, "max_email_accounts": 50, "…": 0 },   // 0 = unlimited
   "usage": { "disk_mb": 1234, "inodes": 5678, "bandwidth_mb": 4567, "domains": 1, "subdomains": 2, "aliases": 0,

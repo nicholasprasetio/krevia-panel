@@ -127,13 +127,13 @@ function NameserversForm({ initial }: { initial: Ns }) {
             <Input mono placeholder="ns1.domainanda.id" {...form.bind('ns1')} />
           </FormField>
           <FormField label={t('IP Nameserver 1', 'Nameserver 1 IP')} error={form.errors.ns1_ip} optional>
-            <Input mono placeholder="103.150.10.20" {...form.bind('ns1_ip')} />
+            <Input mono placeholder="203.0.113.20" {...form.bind('ns1_ip')} />
           </FormField>
           <FormField label="Nameserver 2" error={form.errors.ns2} required>
             <Input mono placeholder="ns2.domainanda.id" {...form.bind('ns2')} />
           </FormField>
           <FormField label={t('IP Nameserver 2', 'Nameserver 2 IP')} error={form.errors.ns2_ip} optional>
-            <Input mono placeholder="103.150.10.21" {...form.bind('ns2_ip')} />
+            <Input mono placeholder="203.0.113.21" {...form.bind('ns2_ip')} />
           </FormField>
         </div>
         <p className="text-sm text-fg-muted">{t('Zona DNS yang sudah ada tidak ditulis ulang; hanya pengaturan default untuk domain baru yang berubah.', 'Existing DNS zones are not rewritten; only the defaults for new domains change.')}</p>

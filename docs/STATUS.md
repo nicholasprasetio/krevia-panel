@@ -1,12 +1,13 @@
 # Status K-Panel (Krevia Panel)
 
-Terakhir diperbarui: 2026-12-09. Dokumen ini ditulis apa adanya: yang disebut "terverifikasi" memang dijalankan di Linux sungguhan (Ubuntu 26.04 dengan systemd, distro WSL `KreviaTest`), bukan hanya dibaca dari kode.
+Terakhir diperbarui: 2026-12-10. Dokumen ini ditulis apa adanya: yang disebut "terverifikasi" memang dijalankan di Linux sungguhan (Ubuntu 26.04 dengan systemd, distro WSL `KreviaTest`), bukan hanya dibaca dari kode.
 
 ## 1. Ringkasan
 
 - K-Panel punya 22 modul server dan UI web. Semuanya lulus uji otomatis (mode simulasi). Modul yang menyentuh sistem (akun, web, DNS, email, SSL, basis data, file, cadangan, aplikasi, keamanan, server, metrik) juga dijalankan terhadap layanan nyata di `KreviaTest`: nginx, PHP-FPM 8.5, MariaDB, PostgreSQL, Postfix, Dovecot, Rspamd, BIND, Pure-FTPd, fail2ban, ufw, ModSecurity, ClamAV.
 - Pemasangan (`deploy/install.sh`) dijalankan beberapa kali di `KreviaTest`, termasuk dari snapshot bersih. Hasilnya idempoten (KP_SECRET dan admin awal tidak berubah). `deploy/update.sh` dan `deploy/smoke-test.sh` lulus.
 - 29 temuan audit keamanan awal (A1-A17, B1-B12) sudah ditangani: 28 diperbaiki, 1 tidak bisa direproduksi (B9). Verifikator dan jalur uji Linux menemukan 20 temuan tambahan; semuanya sudah diperbaiki kecuali N16 (rendah). Temuan paling berat, N17 (pelanggan bisa membuat panel mengambil alih `/etc` lewat symlink), ditutup dan diuji dengan percobaan eksploit nyata pada 2026-12-09. Yang masih terbuka ada di bagian 5.
+- Audit sebelum commit git pertama menemukan 3 masalah (G1-G3: seed demo bisa jalan di mode linux, `.env` ikut ter-deploy, data contoh memakai pengenal dunia nyata); semuanya diperbaiki 2026-12-10, termasuk celah yang ditemukan review lanjutan atas perbaikan itu (bagian 3.3).
 - Belum ada audit keamanan independen. Panel ini berjalan sebagai root di server yang dipakai banyak tenant, jadi lakukan uji penetrasi pihak ketiga sebelum menjual hosting ke pelanggan umum.
 - Yang belum bisa diuji di WSL: kuota disk per pengguna, AppArmor, DNS publik/PTR/port 25, sertifikat Let's Encrypt produksi, tujuan cadangan S3/SFTP, perubahan zona waktu dan hostname. Rinciannya di bagian 6.
 
@@ -103,6 +104,14 @@ Tingkat: kritis, tinggi, sedang, rendah, info.
 | N19 | Pemulihan basis data PostgreSQL gagal ("COPY from stdin failed") | rendah | diperbaiki (bug fungsi, bukan celah) |
 | N20 | Modul `ssl` menjalankan `chmod 0750` pada `/var/log/krevia` setiap start (nginx tidak bisa menulis `modsec_audit.log`) | rendah | diperbaiki 2026-12-09 (hanya dibuat bila belum ada) |
 
+### 3.3 Audit sebelum commit git pertama (2026-12-10)
+
+| ID | Ringkasan | Tingkat | Status |
+|---|---|---|---|
+| G1 | Seed demo bisa dijalankan di mode linux (`npm run seed -- --reset --force`, atau `npm run seed` pada database kosong dengan `KP_ENV_FILE` produksi) dan membuat akun sistem serta kotak surat dengan kata sandi demo yang tertulis di kode | sedang | diperbaiki 2026-12-10: `seedDemo()` melempar galat dan CLI keluar dengan kode 1 bila `KP_MODE=linux`, sebelum `--reset` menghapus apa pun (`--force` tidak berlaku lagi); saran `npm run seed` di log start hanya muncul di mode sim. Review lanjutan: database yang pernah dipakai server sungguhan diberi penanda (`core_server_database` di tabel `settings`, ditulis panel di mode linux, tidak ikut ekspor pengaturan) dan seed menolaknya apa pun mode prosesnya, sebelum `--reset` menghapus apa pun (mis. `KP_DATA_DIR=/var/lib/krevia npm run seed`). Tes: `server/test/seed-env-guards.test.ts`; proses seed di tes berjalan dalam sandbox yang menolak memuat modul panel lain, jadi guard yang rusak menggagalkan tes alih-alih menjalankan provisioning. Review kedua: pemeriksaan penanda kini gagal-tertutup. Database yang terkunci (panel sedang berhenti atau pulih dari crash), rusak, atau bukan SQLite ditolak, tidak lagi dianggap belum dipakai; sebelumnya `SQLITE_BUSY` dibaca sebagai "tidak bertanda", lalu `--reset` bisa menghapus database server. Pemeriksaan menunggu kunci panel 5 detik seperti `db.ts`; tes memegang kunci eksklusif dari proses lain |
+| G2 | Berkas `.env` di folder kerja ikut tersalin saat deploy, dan `config.ts` membacanya sebelum `KP_ENV_FILE`, sehingga bisa mengganti atau menambah konfigurasi server | sedang | diperbaiki 2026-12-10: `RSYNC_EXCLUDES` melewati `.env`, `.env.*`, `*.env`, `secret.key` dan berkas database; `sync_source` menghapus sisa berkas env lama di `/opt/krevia-panel` (dengan peringatan); `config.ts` hanya membaca `<repo>/.env` bila `KP_ENV_FILE` kosong dan `KP_MODE` bukan `linux`. Review lanjutan: salinan rollback `/opt/krevia-panel.prev` dan rsync rollback juga melewati berkas env (`ENV_EXCLUDES` di `deploy/lib/common.sh`) dan sisa berkas env dibersihkan setelah rollback; `create-admin.ts`, `rerender-vhosts.ts` dan cek N17 menolak jalan di server tanpa `KP_ENV_FILE` (sebelumnya diam-diam memakai database simulasi di folder kode); petunjuk di log start, `update.sh` dan `docs/INSTALL.md` memuat perintah lengkap dengan `KP_ENV_FILE`. Review kedua: `KP_ENV_FILE` yang menunjuk berkas tidak ada (salah ketik) ditolak oleh guard CLI dan oleh `config.ts` (sebelumnya diam-diam jatuh ke pengaturan simulasi); petunjuk perintah memakai path yang benar setelah `cd`, dari folder mana pun alat dijalankan. Ikut diperbaiki (temuan lama, bukan dari perbaikan ini): `update.sh` menjalankan build di dalam kondisi `if`, tempat bash mengabaikan `set -e`, sehingga rsync atau build web yang gagal dianggap berhasil dan rollback tidak pernah jalan; status build kini dibaca setelah subshell. Tes: berkas yang sama dan `audit-fix-run.sh` di `KreviaTest` (bagian 8), termasuk update dengan build web yang sengaja dirusak |
+| G3 | Data contoh memakai pengenal dunia nyata: rentang IP publik `103.150.10.x` berlabel jaringan kantor, alamat gmail/yahoo/outlook dan kotak surat perusahaan sungguhan, nomor rekening, NPWP dan alamat yang tampak asli di samping nama perusahaan, nama tokoh publik, serta kata sandi kotak surat demo di `docs/api/email.md` | rendah | diperbaiki 2026-12-10: IP diganti rentang dokumentasi `203.0.113.0/24` (RFC 5737; hubungan antaralamat tetap sama), email ke `example.com`/`.net`/`.org` dan TLD `.example`, rekening, NPWP dan telepon menjadi angka nol dengan catatan "Rekening contoh", alamat contoh, nama fiktif; kata sandi tidak lagi ditulis di dokumen. Review lanjutan: generator lalu lintas surel (server surat bank, marketplace, media dan operator sungguhan; IP acak berlabel diblokir Spamhaus; nama tokoh publik), daftar izin spam, contoh blokir IP yang bertabrakan dengan IP server (`203.0.113.0/24`), IP publik di seed dan log contoh (login, DDNS, FTP, MySQL jarak jauh, audit, penyerang), domain `.co.id`/`.sch.id`, nomor telepon dan placeholder gmail/yahoo. Peran alamat: `203.0.113.0/24` perusahaan sendiri, `198.51.100.0/24` pelanggan dan pihak ketiga, `192.0.2.0/24` penyerang (rentang jaringan penyerang dan Tor tetap memuat anggotanya). Sengaja dipertahankan: resolver DNS publik, daftar anti-phishing merek asli, rentang IP GitHub di contoh token API, alamat pengunjung statistik di metrik (butuh ruang alamat besar), domain tenant demo `.id` generik (`krevia-*.id`, `tokoandi.id`, dll.) dan placeholder domain generik di kolom isian. Review kedua: alias dan addon demo `tokoandi.com`, `krevia-gamma.com` dan `kopikita.id` menjadi `.example`; remote git demo `github.com/kreviademo` menjadi `git.example.com`; relay pengiriman surel simulasi memakai server tujuan fiktif yang sama dengan antrean (sebelumnya `203.0.113.25`, blok milik perusahaan); allowlist mode perawatan demo memakai IP pelanggan itu sendiri, bukan IP kantor; contoh IP akun di dokumen API memakai IP server |
+
 ## 4. Bug yang ditemukan dan diperbaiki saat uji Linux
 
 - Pengantaran email: `sievec` ada di `/usr/bin`, bukan `/usr/lib/dovecot`; tanpa itu setiap PUT pengaturan spam mengembalikan 500.
@@ -130,12 +139,6 @@ Tingkat: kritis, tinggi, sedang, rendah, info.
 - Akun yang dibuat sebelum perbaikan PHP default mungkin masih memakai PHP 8.4 tanpa pool; tidak ada migrasi otomatis (perlu ganti versi PHP oleh admin).
 - Jumlah paket yang dapat diperbarui di panel (153) lebih tinggi dari `apt-get -s upgrade` (145); belum diselidiki.
 - phpMyAdmin/Adminer SSO tidak ditawarkan; hanya pengaturan `phpmyadmin_url` opsional dan manajer bawaan.
-
-Temuan audit sebelum commit git pertama (2026-12-10), belum diperbaiki:
-
-- **Seed demo masih bisa dijalankan di mode linux** (sedang): `npm run seed -- --reset --force`, atau `npm run seed` pada database kosong dengan `KP_ENV_FILE` produksi, membuat akun sistem dan kotak surat dengan kata sandi demo yang tertulis di kode. Perbaikan yang disarankan: seed selalu ditolak bila `KP_MODE=linux` (tanpa `--force`), dan saran `npm run seed` di log start hanya muncul di mode sim. Jangan pernah menjalankan seed di server sungguhan.
-- **Berkas `.env` di folder sumber ikut tersalin saat deploy**: `RSYNC_EXCLUDES` di `deploy/lib/common.sh` belum mengecualikan `.env`, dan `config.ts` membaca `<repo>/.env` sebelum `KP_ENV_FILE`. Pasang dari hasil `git clone` yang bersih (`.env` diabaikan git) sampai ini diperbaiki.
-- **Data contoh**: rentang IP `103.150.10.x` (rentang publik sungguhan, di seed diberi label jaringan kantor) dipakai di seed, dokumen, placeholder dan tes; seed email memakai alamat gmail/yahoo/outlook yang mungkin milik orang sungguhan; seed tagihan memuat nomor rekening berpola di samping nama perusahaan; seed pengguna memakai nama tokoh publik; `docs/api/email.md` menulis kata sandi kotak surat demo. Sebaiknya diganti dengan nilai contoh resmi (`203.0.113.0/24`, `*.example`, nomor yang jelas palsu) sebelum repositori dipublikasikan.
 
 ## 6. Batasan dan hal yang belum diuji
 
@@ -170,7 +173,7 @@ Temuan audit sebelum commit git pertama (2026-12-10), belum diperbaiki:
 13. Pantau: log `/var/log/krevia/panel.log`, `journalctl -u krevia-panel`, antrean email, ruang disk. Atur pemberitahuan di luar panel.
 14. Sebelum membuka pendaftaran ke publik: uji penetrasi independen, tinjau N16, dan tetapkan prosedur menanggapi penyalahgunaan (suspend, pembersihan malware).
 
-## 8. Hasil gates (2026-12-09)
+## 8. Hasil gates (2026-12-09 dan 2026-12-10)
 
 | Gate | Hasil |
 |---|---|
@@ -185,3 +188,12 @@ Temuan audit sebelum commit git pertama (2026-12-10), belum diperbaiki:
 | Setelah perbaikan N17/B8: `deploy/update.sh` di `KreviaTest` | exit 0 (tiga kali, terakhir 21:46) |
 | Uji regresi N17 (`deploy/checks/n17-tenant-symlink.ts`) | 16 dari 16 lulus; `/etc` tetap root:root 0755 |
 | `deploy/smoke-test.sh` setelah perbaikan N17/B8 | 71 lulus, 0 gagal |
+| 2026-12-10, setelah perbaikan G1-G3 dan review lanjutan: suite server | 1332 tes, 1330 lulus, 0 gagal, 2 dilewati |
+| 2026-12-10: `tsc --noEmit` server dan web, `vite build` web | 0 galat, berhasil |
+| 2026-12-10: seed demo lengkap (semua modul) di folder data kosong | exit 0; tidak ada pengenal yang diganti tersisa di database (kecuali yang sengaja dipertahankan) |
+| 2026-12-10: `audit-fix-run.sh` di `KreviaTest` (deploy salinan dengan `.env`, `secret.key` dan `*.db` yang sengaja ditanam) | 20 lulus, 0 gagal: tidak ada berkas env/secret/db di `/opt/krevia-panel` maupun `.prev`, seed ditolak (juga mode sim pada salinan database produksi), penanda database ada, CLI tanpa `KP_ENV_FILE` ditolak |
+| 2026-12-10: uji regresi N17 dan `deploy/smoke-test.sh` | 16 dari 16 lulus; 71 lulus, 0 gagal; `/etc` root:root 0755 |
+| 2026-12-10, setelah review kedua: suite server dan `npm run typecheck` | 1339 tes, 1337 lulus, 0 gagal, 2 dilewati (7 tes baru di `seed-env-guards.test.ts`; uji mutasi: dengan perilaku lama 4 tes baru gagal); typecheck 0 galat |
+| 2026-12-10, setelah review kedua: seed demo lengkap di folder data kosong, lalu UI | exit 0, 29 langkah selesai; halaman Domain menampilkan alias `tokoandi.example`, detail repositori Git menampilkan remote `git.example.com`; allowlist perawatan berisi IP pelanggan demo; tidak ada galat di log server |
+| 2026-12-10, setelah review kedua: `audit-fix-run.sh` di `KreviaTest` | 30 lulus, 0 gagal. Tambahan: `KP_ENV_FILE` salah ketik ditolak; petunjuk yang dicetak saat alat dijalankan dari `/root` bisa langsung dijalankan; seed mode sim menolak salinan database produksi yang sedang dikunci; update dengan build web yang sengaja dirusak gagal (exit 1) lalu kode lama dipulihkan, panel tetap melayani UI dan API (200/200), tidak ada berkas env di folder kode, jumlah pengguna tidak berubah |
+| 2026-12-10, setelah review kedua: uji regresi N17 dan `deploy/smoke-test.sh` | 16 dari 16 lulus; 71 lulus, 0 gagal; `/etc` root:root 0755 |

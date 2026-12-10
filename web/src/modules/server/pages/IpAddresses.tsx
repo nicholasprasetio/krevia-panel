@@ -217,7 +217,7 @@ function IpDialog({ target, onClose }: { target: IpRow | 'new' | null; onClose: 
       <div className="grid gap-4">
         {isNew && (
           <FormField label={t('Alamat IP', 'IP address')} error={form.errors.address} hint={t('IPv4 atau IPv6 yang sudah dirutekan ke server ini.', 'An IPv4 or IPv6 address already routed to this server.')} required>
-            <Input mono autoFocus placeholder="103.150.10.22" {...form.bind('address')} />
+            <Input mono autoFocus placeholder="203.0.113.22" {...form.bind('address')} />
           </FormField>
         )}
         {locked ? (

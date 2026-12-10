@@ -64,7 +64,7 @@ function validate(v: Values, zoneName: string): Partial<Record<keyof Values, str
   if (v.type === 'SRV' && !name.startsWith('_')) e.name = t('Nama SRV harus berbentuk _layanan._protokol, mis. _sip._tcp', 'An SRV name must look like _service._proto, e.g. _sip._tcp');
   const content = v.content.trim();
   const target = v.target.trim();
-  if (v.type === 'A') e.content = !content ? req : IPV4.test(content) ? undefined : t('Bukan alamat IPv4 yang valid, contoh: 103.150.10.20', 'Not a valid IPv4 address, e.g. 103.150.10.20');
+  if (v.type === 'A') e.content = !content ? req : IPV4.test(content) ? undefined : t('Bukan alamat IPv4 yang valid, contoh: 203.0.113.20', 'Not a valid IPv4 address, e.g. 203.0.113.20');
   if (v.type === 'AAAA') e.content = !content ? req : IPV6.test(content) ? undefined : t('Bukan alamat IPv6 yang valid, contoh: 2001:db8::10', 'Not a valid IPv6 address, e.g. 2001:db8::10');
   if (v.type === 'TXT' && !content) e.content = req;
   if (['CNAME', 'NS', 'MX', 'SRV'].includes(v.type)) e.target = !target ? req : HOST.test(target) ? undefined : t('Isi nama host, contoh: mail.contoh.com', 'Enter a hostname, e.g. mail.contoh.com');
@@ -231,7 +231,7 @@ export default function RecordDialog({
             error={err.content}
             required
           >
-            <Input mono placeholder={v.type === 'A' ? '103.150.10.20' : '2001:db8::10'} {...form.bind('content')} />
+            <Input mono placeholder={v.type === 'A' ? '203.0.113.20' : '2001:db8::10'} {...form.bind('content')} />
           </FormField>
         )}
         {(v.type === 'CNAME' || v.type === 'NS') && (

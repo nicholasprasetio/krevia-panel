@@ -195,7 +195,7 @@ export interface KeyValueItem {
   hint?: Content;
   hidden?: boolean;
 }
-/** Definition list for details: <KeyValueList items={[{ label: 'IP', value: '103.150.10.20', copy: '103.150.10.20', mono: true }]} /> */
+/** Definition list for details: <KeyValueList items={[{ label: 'IP', value: '203.0.113.20', copy: '203.0.113.20', mono: true }]} /> */
 export function KeyValueList({ items, columns = 1, className, dense }: { items: KeyValueItem[]; columns?: 1 | 2; className?: string; dense?: boolean }) {
   return (
     <dl className={cn('grid', columns === 2 ? 'gap-x-8 sm:grid-cols-2' : '', className)}>

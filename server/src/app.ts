@@ -6,17 +6,28 @@ import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
-import { config, serverRoot } from './config.ts';
+import { config, serverRoot, type SystemMode } from './config.ts';
 import { authenticate } from './core/auth.ts';
-import { execScript } from './core/db.ts';
+import { execScript, run } from './core/db.ts';
 import { errorHandler, HttpError } from './core/http.ts';
 import { loadModules, registerModuleRoutes } from './core/modules.ts';
+import { SERVER_DB_MARKER } from './core/server-marker.ts';
 
 let schemaApplied = false;
 export function applyCoreSchema() {
   if (schemaApplied) return;
   execScript(readFileSync(join(serverRoot, 'src', 'core', 'schema.sql'), 'utf8'));
+  markServerDatabase();
   schemaApplied = true;
+}
+
+/**
+ * Marks the database as one a real server uses (once, in linux mode: the panel service, and the CLI tools run with
+ * KP_ENV_FILE), so the demo seed refuses it whatever mode the process running the seed has (core/server-marker.ts).
+ */
+export function markServerDatabase(mode: SystemMode = config.mode) {
+  if (mode !== 'linux') return;
+  run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', SERVER_DB_MARKER, JSON.stringify({ since: new Date().toISOString() }));
 }
 
 const SECURITY_HEADERS: Record<string, string> = {

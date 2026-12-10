@@ -23,7 +23,8 @@ import { getRules } from './rules.ts';
 
 const FORMAT = 'krevia-config';
 const VERSION = 1;
-const STATE_KEYS = /^(settings_state|server_reboot|server_sim|server_updates|ssl_state|security_firewall|apps)$/;
+// runtime state, not configuration; core_server_database marks a real server's database (core/server-marker.ts)
+const STATE_KEYS = /^(settings_state|server_reboot|server_sim|server_updates|ssl_state|security_firewall|apps|core_server_database)$/;
 const SECRET_KEY = /pass(word)?$|secret|token|private|api[_-]?key|credential/i;
 
 function stripSecrets(value: unknown, removed: string[], path = ''): unknown {

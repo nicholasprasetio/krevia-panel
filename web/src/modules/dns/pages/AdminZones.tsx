@@ -220,7 +220,7 @@ function CreateZoneDialog({ open, onOpenChange, sa, onCreated }: { open: boolean
           )}
         </FormField>
         <FormField label={t('Alamat IP website', 'Website IP address')} optional hint={t('Dipakai untuk record A dari template. Kosong = IP server ini.', 'Used for the template A records. Empty = this server’s IP.')} error={form.errors.ip}>
-          <Input mono placeholder="103.150.10.20" {...form.bind('ip')} />
+          <Input mono placeholder="203.0.113.20" {...form.bind('ip')} />
         </FormField>
         <Switch checked={form.values.template} onCheckedChange={(v) => form.setValue('template', v)} label={t('Pakai template DNS', 'Use the DNS template')} description={t('Matikan untuk hanya membuat record NS.', 'Turn off to create only the NS records.')} />
         <FormField label={t('Impor file zona', 'Import a zone file')} error={form.errors.import_content} optional>

@@ -1,14 +1,16 @@
 /**
  * Re-render every hosted site's nginx vhost and PHP-FPM pool from the database with the current code (called by deploy/update.sh).
  *
- *   node server/src/cli/rerender-vhosts.ts [--account <username>] [--dry-run]
+ *   cd /opt/krevia-panel && KP_ENV_FILE=/etc/krevia/krevia.env node server/src/cli/rerender-vhosts.ts [--account <username>] [--dry-run]
  *
  * Why: vhosts are written when a site changes, so after an update they keep the old rendering (for example the ACME webroot
  * location, the PHP socket or a new security header) until somebody edits the site. This runs the same code path as the
  * panel (core/webserver.ts rebuildAccount + every module's vhost contributor), validates with `nginx -t` and rolls back an
  * account's change when nginx rejects it. Prints one line per account and a summary; exit code 1 when any account failed.
- * Reads the same env file as the panel (KP_ENV_FILE).
+ * KP_ENV_FILE gives it the panel's configuration (update.sh passes it); on a server a run without it is refused
+ * (require-server-env.ts), because it would render nothing and still report success.
  */
+import './require-server-env.ts';
 import { buildApp } from '../app.ts';
 import { all } from '../core/db.ts';
 import { rebuildAccount } from '../core/webserver.ts';

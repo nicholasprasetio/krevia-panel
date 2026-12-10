@@ -803,7 +803,7 @@ describe('domains: demo seed', () => {
     assert.ok(db.scalar('SELECT COUNT(*) FROM domain_redirects WHERE account_id = ?', t.ids.account) >= 4);
     assert.equal(db.scalar(`SELECT COUNT(*) FROM domain_blocklist WHERE pattern = 'krevia-bayar'`), 1);
     const res = await t.as('customer').get(`${base(t.ids.account)}/redirects?perPage=100`);
-    assert.ok(res.body.items.some((r: any) => r.wildcard && r.domain_name === 'tokoandi.com'));
+    assert.ok(res.body.items.some((r: any) => r.wildcard && r.domain_name === 'tokoandi.example'));
   });
 });
 

@@ -379,7 +379,7 @@ export interface InterfaceInfo {
 }
 
 export async function listInterfaces(): Promise<InterfaceInfo[]> {
-  const r = await sys.exec('ip', ['-j', 'addr', 'show'], { allowFail: true, timeoutMs: 10_000, simulate: () => ({ stdout: simInterfacesJson(server().ip_address || '103.150.10.20') }) });
+  const r = await sys.exec('ip', ['-j', 'addr', 'show'], { allowFail: true, timeoutMs: 10_000, simulate: () => ({ stdout: simInterfacesJson(server().ip_address || '203.0.113.20') }) });
   try {
     const data = JSON.parse(r.stdout) as any[];
     return data.map((i) => ({

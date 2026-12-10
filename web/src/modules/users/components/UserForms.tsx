@@ -184,7 +184,7 @@ export function UserFields({ form, kind, mode, resellers }: { form: UserForm; ki
         </>
       )}
       <Grid2>
-        <FormField label={t('Telepon', 'Phone')} hint="+62 812-3456-7890" error={form.errors.phone} optional>
+        <FormField label={t('Telepon', 'Phone')} hint="+62 812-0000-0000" error={form.errors.phone} optional>
           <Input type="tel" {...form.bind('phone')} />
         </FormField>
         <FormField label={t('Perusahaan', 'Company')} error={form.errors.company} optional>

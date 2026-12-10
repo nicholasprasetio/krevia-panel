@@ -65,7 +65,7 @@ export default function LogViewer({ base, domain, kind }: { base: string; domain
               <Input inputMode="numeric" maxLength={3} value={status} onChange={(e) => setStatus(e.target.value.replace(/\D/g, ''))} placeholder="404" mono />
             </FormField>
             <FormField label={t('Alamat IP', 'IP address')}>
-              <Input value={ip} onChange={(e) => setIp(e.target.value)} placeholder="36.79.1.2" mono />
+              <Input value={ip} onChange={(e) => setIp(e.target.value)} placeholder="198.51.100.23" mono />
             </FormField>
           </>
         ) : (

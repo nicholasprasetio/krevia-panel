@@ -255,7 +255,7 @@ function ListsTab({ base, overview }: { base: string; overview: SpamOverview }) 
   return (
     <div className="grid gap-4">
       <Alert tone="info" title={t('Cara kerjanya', 'How it works')}>
-        {t('Alamat di daftar izin selalu lolos, walaupun terlihat seperti spam, dan menang atas daftar blokir. Daftar blokir menolak pengirim itu. Anda bisa memakai alamat lengkap (budi@gmail.com) atau seluruh domain (@gmail.com).', 'Senders on the allow list always get through, even if they look like spam, and beat the block list. The block list rejects that sender. Use a full address (budi@gmail.com) or a whole domain (@gmail.com).')}
+        {t('Alamat di daftar izin selalu lolos, walaupun terlihat seperti spam, dan menang atas daftar blokir. Daftar blokir menolak pengirim itu. Anda bisa memakai alamat lengkap (budi@example.com) atau seluruh domain (@example.com).', 'Senders on the allow list always get through, even if they look like spam, and beat the block list. The block list rejects that sender. Use a full address (budi@example.com) or a whole domain (@example.com).')}
       </Alert>
       <UsageMeter compact label={t('Entri daftar', 'List entries')} value={total} limit={overview.limits.list_max} unit="count" />
       <DataTable
@@ -329,7 +329,7 @@ function AddListForm({ base, initialKind, onClose }: { base: string; initialKind
         if (!patterns.length) { form.setError('patterns', { id: 'Isi minimal satu alamat atau domain', en: 'Enter at least one address or domain' }); return; }
         if (patterns.length > 50) { form.setError('patterns', { id: `Maksimal 50 sekaligus (Anda mengisi ${patterns.length})`, en: `At most 50 at once (you entered ${patterns.length})` }); return; }
         const bad = patterns.filter((p) => { const x = p.replace(/^\*?@/, ''); return !(EMAIL_RE.test(p) || DOMAIN_RE.test(x)); });
-        if (bad.length) { form.setError('patterns', { id: `Format tidak valid: ${bad.slice(0, 3).join(', ')}. Pakai budi@gmail.com atau @gmail.com`, en: `Invalid format: ${bad.slice(0, 3).join(', ')}. Use budi@gmail.com or @gmail.com` }); return; }
+        if (bad.length) { form.setError('patterns', { id: `Format tidak valid: ${bad.slice(0, 3).join(', ')}. Pakai budi@example.com atau @example.com`, en: `Invalid format: ${bad.slice(0, 3).join(', ')}. Use budi@example.com or @example.com` }); return; }
         const note = v.note.trim() || undefined;
         const res = await inlineError(form, 'patterns', () => add.mutateAsync(patterns.length === 1 ? { kind: v.kind, pattern: patterns[0], note } : { kind: v.kind, patterns, note }));
         if (res === INLINE_FAILED) return;
@@ -350,7 +350,7 @@ function AddListForm({ base, initialKind, onClose }: { base: string; initialKind
         />
         <FormField
           label={t('Alamat atau domain', 'Addresses or domains')}
-          hint={t('Satu per baris (maks. 50). Contoh: budi@gmail.com atau @gmail.com', 'One per line (max. 50). Example: budi@gmail.com or @gmail.com')}
+          hint={t('Satu per baris (maks. 50). Contoh: budi@example.com atau @example.com', 'One per line (max. 50). Example: budi@example.com or @example.com')}
           error={form.errors.patterns || form.errors.pattern}
           required
         >
@@ -382,7 +382,7 @@ function TestTab({ base }: { base: string }) {
               const sender = v.sender.trim().toLowerCase();
               const recipient = v.recipient.trim().toLowerCase();
               if (!EMAIL_RE.test(sender) && !DOMAIN_RE.test(sender.replace(/^@/, ''))) {
-                form.setError('sender', { id: 'Isi alamat email pengirim, contoh budi@gmail.com', en: 'Enter the sender address, e.g. budi@gmail.com' });
+                form.setError('sender', { id: 'Isi alamat email pengirim, contoh budi@example.com', en: 'Enter the sender address, e.g. budi@example.com' });
                 return;
               }
               if (recipient && !EMAIL_RE.test(recipient)) {
@@ -394,7 +394,7 @@ function TestTab({ base }: { base: string }) {
             })}
           >
             <FormField label={t('Alamat pengirim', 'Sender address')} error={form.errors.sender} required>
-              <Input mono placeholder="budi@gmail.com" {...form.bind('sender')} />
+              <Input mono placeholder="budi@example.com" {...form.bind('sender')} />
             </FormField>
             <FormField label={t('Dikirim ke', 'Sent to')} optional hint={t('Kosongkan untuk memakai pengaturan seluruh akun.', 'Leave empty to use the whole-account settings.')} error={form.errors.recipient}>
               <Input mono placeholder="info@domain.id" {...form.bind('recipient')} />

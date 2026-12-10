@@ -345,17 +345,25 @@ export function queryDeliveries(f: DeliveryFilter) {
 // and parsed by exactly the same code as on a real server.
 // ---------------------------------------------------------------------------------------------
 
+// Remote mail systems and people are fictional: reserved names (RFC 2606) and documentation addresses (RFC 5737), the
+// same ones the queue seed in index.ts uses, so a public demo never shows a real company's mail server or a real person.
 const PEERS = [
-  { domain: 'gmail.com', mx: 'gmail-smtp-in.l.google.com', ip: '142.250.4.27', tail: 'gsmtp' },
-  { domain: 'yahoo.co.id', mx: 'mta5.am0.yahoodns.net', ip: '67.195.204.77', tail: 'yahoo' },
-  { domain: 'outlook.com', mx: 'outlook-com.olc.protection.outlook.com', ip: '104.47.58.33', tail: 'outlook' },
-  { domain: 'detik.com', mx: 'mx1.detik.com', ip: '203.190.241.12', tail: 'mx1' },
-  { domain: 'tokopedia.com', mx: 'aspmx.l.google.com', ip: '172.217.194.26', tail: 'gsmtp' },
-  { domain: 'bca.co.id', mx: 'mail.bca.co.id', ip: '103.8.17.5', tail: 'bca' },
-  { domain: 'telkomsel.co.id', mx: 'mx.telkomsel.co.id', ip: '202.3.219.10', tail: 'tsel' },
-  { domain: 'kompas.com', mx: 'mx.kompas.com', ip: '103.119.54.5', tail: 'kmps' },
+  { domain: 'surel-gratis.example', mx: 'mx1.surel-gratis.example', ip: '198.51.100.61', tail: 'sg' },
+  { domain: 'webmail-nusantara.example', mx: 'mta5.webmail-nusantara.example', ip: '198.51.100.62', tail: 'wn' },
+  { domain: 'kotakpos.example', mx: 'inbound.kotakpos.example', ip: '198.51.100.63', tail: 'kp' },
+  { domain: 'media-berita.example', mx: 'mx.media-berita.example', ip: '198.51.100.25', tail: 'mb' },
+  { domain: 'pasar-daring.example', mx: 'aspmx.pasar-daring.example', ip: '198.51.100.64', tail: 'pd' },
+  { domain: 'bank-contoh.example', mx: 'mail.bank-contoh.example', ip: '198.51.100.67', tail: 'bk' },
+  { domain: 'operator-seluler.example', mx: 'mx.operator-seluler.example', ip: '198.51.100.53', tail: 'os' },
+  { domain: 'pt-maju-jaya.example', mx: 'mail.pt-maju-jaya.example', ip: '198.51.100.40', tail: 'mj' },
 ];
-const PEOPLE = ['budi.santoso', 'siti.rahayu', 'agus.wijaya', 'dewi.lestari', 'rizky.pratama', 'ani.kusuma', 'eko.nugroho', 'putri.maharani', 'hendra.gunawan', 'rina.wulandari'];
+/** Mail server of a simulated delivery: the peer above for a known domain, else mx.<domain> at a third-party address
+ * (198.51.100.0/24, never the hosting company's own 203.0.113.0/24). */
+export function simRelay(domain: string): { mx: string; ip: string } {
+  const peer = PEERS.find((p) => p.domain === domain);
+  return peer ? { mx: peer.mx, ip: peer.ip } : { mx: `mx.${domain}`, ip: '198.51.100.250' };
+}
+const PEOPLE = ['budi.santoso', 'siti.rahayu', 'agus.wijaya', 'dewi.anggraini', 'rizky.pratama', 'ani.kusuma', 'eko.prasetyo', 'putri.anggraini', 'hendra.saputra', 'rina.wulandari'];
 const DEFER_REASONS = [
   (p: { mx: string; ip: string }) => `host ${p.mx}[${p.ip}] said: 451 4.7.1 Greylisted, please try again in 300 seconds (in reply to RCPT TO command)`,
   (p: { mx: string; ip: string }) => `connect to ${p.mx}[${p.ip}]:25: Connection timed out`,
@@ -440,7 +448,7 @@ export async function simulateTraffic(opts: SimOptions = {}): Promise<number> {
     const r = rand();
     const mid = `<${hex(12).toLowerCase()}@${tg.domain}>`;
     const head = (sender: string, auth: boolean, at: number) => {
-      if (auth) log(at - 400, 'submission/smtpd', `${q}: client=unknown[${pick(['114.122.10.8', '36.72.214.5', '180.254.66.31', '182.253.25.9'])}], sasl_method=PLAIN, sasl_username=${sender}`);
+      if (auth) log(at - 400, 'submission/smtpd', `${q}: client=unknown[${pick(['198.51.100.81', '198.51.100.82', '198.51.100.83', '198.51.100.84'])}], sasl_method=PLAIN, sasl_username=${sender}`);
       else log(at - 400, 'smtpd', `${q}: client=mail-${pick(['qv1', 'ed1', 'wm1', 'pf1'])}-f${Math.floor(rand() * 200)}.${pick(PEERS).mx}[${pick(PEERS).ip}]`);
       log(at - 300, 'cleanup', `${q}: message-id=${mid}`);
       log(at - 200, 'qmgr', `${q}: from=<${sender}>, size=${size}, nrcpt=1 (queue active)`);
@@ -491,8 +499,8 @@ export async function simulateTraffic(opts: SimOptions = {}): Promise<number> {
       log(t + 60, 'bounce', `${q}: sender non-delivery notification: ${hex(10)}`);
       log(t + 70, 'qmgr', `${q}: removed`);
     } else {
-      const ip = `${pick(['45.', '91.', '185.', '103.', '178.'])}${Math.floor(rand() * 250)}.${Math.floor(rand() * 250)}.${Math.floor(rand() * 250)}`;
-      const sender = `${pick(['promo', 'info', 'noreply', 'admin'])}@${pick(['murah-banget-shop.biz', 'cepat-kaya.top', 'big-sale-mail.ru', 'seo-boost.xyz'])}`;
+      const ip = `192.0.2.${1 + Math.floor(rand() * 254)}`; // RFC 5737: no real host is shown as a blocked spam source
+      const sender = `${pick(['promo', 'info', 'noreply', 'admin'])}@${pick(['murah-banget-shop.example', 'cepat-kaya.example', 'big-sale-mail.example', 'seo-boost.example'])}`;
       const kind = rand();
       if (kind < 0.4) log(t, 'smtpd', `NOQUEUE: reject: RCPT from unknown[${ip}]: 550 5.1.1 <${pick(['sales', 'contact', 'ceo', 'admin'])}@${tg.domain}>: Recipient address rejected: User unknown in virtual mailbox table; from=<${sender}> to=<${pick(['sales', 'contact', 'ceo', 'admin'])}@${tg.domain}> proto=ESMTP helo=<mail.${sender.split('@')[1]}>`);
       else if (kind < 0.75) log(t, 'smtpd', `NOQUEUE: reject: RCPT from unknown[${ip}]: 554 5.7.1 Service unavailable; Client host [${ip}] blocked using zen.spamhaus.org; from=<${sender}> to=<${local}> proto=ESMTP helo=<mail.${sender.split('@')[1]}>`);

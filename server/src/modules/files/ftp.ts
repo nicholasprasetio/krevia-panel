@@ -191,7 +191,7 @@ export interface FtpSession {
 const simSessions = new Map<string, FtpSession[]>();
 const simBooted = Date.now();
 let simPid = 24100;
-const SIM_PEERS = ['36.71.88.142', '114.125.201.9', '103.28.54.21', '180.252.17.66'];
+const SIM_PEERS = ['198.51.100.142', '198.51.100.201', '198.51.100.21', '198.51.100.66']; // RFC 5737
 
 function simFor(login: string, seed: number): FtpSession[] {
   let cur = simSessions.get(login);

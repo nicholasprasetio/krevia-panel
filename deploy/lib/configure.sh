@@ -279,10 +279,148 @@ sign_authenticated = true;
 sign_local = false;
 allow_username_mismatch = false;
 EOF
+  configure_mail_sender_policy
   svc_enable_now krevia-rspamd-redis
   rspamadm configtest >/dev/null || warn "rspamadm configtest gagal"
   svc_enable_now rspamd
   ok "rspamd + redis"
+}
+
+# ------------------------------------------------------------------------------------------------ sender policy
+# Authenticated submission (587/465 and webmail). Postfix refuses an envelope sender the SASL login does not own
+# (reject_sender_login_mismatch; an address missing from sender_login counts as not owned), but it never reads the
+# header From and lets the null sender <> through. The rspamd milter closes that gap with a prefilter: every header
+# From address must be the SASL login. Mail without a login (port 25, sendmail/PHP mail(), Sieve, forwarders, mailing
+# lists, panel notifications) is not touched. Roundcube identities keep the login address and "Bounce" (a resend that
+# keeps the original From) is switched off. Idempotent: install calls it from configure_rspamd, update.sh directly;
+# rspamd is reloaded only when the rule file changed, and a rule that rspamadm configtest refuses is reverted.
+configure_mail_sender_policy() {
+  step "Kebijakan pengirim: header From = login SMTP / sender policy: header From = SMTP login"
+  local lua=/etc/rspamd/local.d/rspamd.lua rc=/etc/roundcube/config.inc.php new bak tmp base_ok=1
+  if command -v rspamadm >/dev/null 2>&1 && [[ -d /etc/rspamd ]]; then
+    # rspamd 3.x loads $LOCAL_CONFDIR/local.d/rspamd.lua next to rspamd.local.lua (rules/rspamd.lua)
+    grep -qs 'local.d/rspamd.lua' /usr/share/rspamd/rules/rspamd.lua \
+      || warn "rspamd ini tidak memuat $lua - kebijakan pengirim tidak aktif / this rspamd does not load $lua - sender policy inactive"
+    new=$(mktemp)
+    cat >"$new" <<'LUA'
+-- Managed by the Krevia installer (deploy/lib/configure.sh, configure_mail_sender_policy): rewritten on every
+-- install and update. Put your own Lua rules in /etc/rspamd/rspamd.local.lua instead.
+--
+-- Sender policy for authenticated submission (587/465 and webmail). Postfix hands the SASL login to this milter
+-- ({auth_authen} -> task:get_user()); every address of every From header must be that login (case-insensitive,
+-- display names are free). Postfix (reject_sender_login_mismatch) checks only the envelope sender and lets the null
+-- sender <> through, so without this rule a mailbox could put another address in the header From and, for another
+-- address of its own domain, even get a valid DKIM signature. Mail without a SASL login (port 25, sendmail/PHP
+-- mail(), Sieve, forwarders, mailing lists, panel notifications) is not touched.
+local rspamd_logger = require "rspamd_logger"
+local rspamd_util = require "rspamd_util"
+local lua_util = require "lua_util"
+
+local symbol = 'KREVIA_AUTH_FROM_MISMATCH'
+local message = 'Alamat From pada header harus sama dengan login SMTP Anda / ' ..
+  'The header From address must match your SMTP login'
+
+-- nil when every header From address is the login, otherwise what was found instead
+local function from_mismatch(task, login)
+  local hdrs = task:get_header_full('From')
+  if not hdrs or not hdrs[1] then
+    return 'no From header'
+  end
+  for _, h in ipairs(hdrs) do
+    local addrs = rspamd_util.parse_mail_address(h.value or '', task:get_mempool())
+    if not addrs or not addrs[1] then
+      return 'unparsable From header'
+    end
+    for _, a in ipairs(addrs) do
+      local addr = string.lower(a.addr or '')
+      if addr ~= login or not (a.flags and a.flags.valid) then
+        return addr ~= '' and addr or 'invalid From address'
+      end
+    end
+  end
+  return nil
+end
+
+rspamd_config:register_symbol({
+  name = symbol,
+  type = 'prefilter',
+  priority = lua_util.symbols_priorities.high,
+  flags = 'empty,nostat',
+  group = 'krevia',
+  score = 0.0,
+  description = 'Authenticated sender used a header From other than its SMTP login',
+  callback = function(task)
+    local user = task:get_user()
+    if not user or user == '' then
+      return false
+    end
+    local login = string.lower(user)
+    local found = from_mismatch(task, login)
+    if not found then
+      return false
+    end
+    rspamd_logger.infox(task, 'krevia sender policy: login <%s>, header From <%s>: rejected', login, found)
+    task:insert_result(symbol, 1.0, found)
+    task:set_pre_result('reject', message, 'krevia_sender_policy')
+    return true
+  end,
+})
+LUA
+    if [[ -f $lua ]] && cmp -s "$new" "$lua"; then
+      chmod 0644 "$lua"
+    else
+      rspamadm configtest >/dev/null 2>&1 || base_ok=0
+      bak=$(mktemp)
+      if [[ -f $lua ]]; then
+        cp -p "$lua" "$bak"
+        # a file of the admin's own: keep a copy, custom rules belong in /etc/rspamd/rspamd.local.lua
+        grep -q 'Managed by the Krevia installer' "$lua" || { cp -p "$lua" "$lua.local-backup"
+          warn "$lua disalin ke $lua.local-backup, aturan sendiri taruh di /etc/rspamd/rspamd.local.lua / copied to $lua.local-backup, put own rules in /etc/rspamd/rspamd.local.lua"; }
+      fi
+      install -d -m 0755 /etc/rspamd/local.d
+      install -m 0644 -o root -g root "$new" "$lua"
+      if rspamadm configtest >/dev/null 2>&1; then
+        if systemctl is-active --quiet rspamd; then systemctl reload rspamd || warn "reload rspamd gagal / rspamd reload failed"; fi
+      elif [[ $base_ok -eq 1 ]]; then
+        # the rule broke a valid configuration: restore the previous state, the running rspamd stays as it was
+        if [[ -s $bak ]]; then install -m 0644 -o root -g root "$bak" "$lua"; else rm -f "$lua"; fi
+        warn "rspamadm configtest menolak kebijakan pengirim, dibatalkan / rspamadm configtest refused the sender policy, reverted"
+      else
+        warn "konfigurasi rspamd sudah tidak valid (rspamadm configtest), rspamd tidak di-reload / rspamd config already invalid, not reloaded"
+      fi
+      rm -f "$bak"
+    fi
+    rm -f "$new"
+  else
+    warn "rspamd tidak terpasang - kebijakan pengirim dilewati / rspamd not installed - sender policy skipped"
+  fi
+  # Roundcube sends through smtps 465 with the login (configure_roundcube), so it gets the same checks; its own block
+  # (separate from configure_roundcube's) only stops users from picking another address for their identities
+  if [[ -f $rc ]]; then
+    tmp=$(mktemp)
+    {
+      sed '\|^// BEGIN Krevia sender policy|,\|^// END Krevia sender policy|d' "$rc"
+      cat <<'PHP'
+// BEGIN Krevia sender policy
+// Identities keep the login address (level 0/1 -> 1: several identities, 2/3 -> 3: one identity, 4 stays) and
+// "Bounce" is off: it resends with the original From, which submission refuses (header From must be the login).
+$config['identities_level'] = [0 => 1, 1 => 1, 2 => 3, 3 => 3, 4 => 4][(int) ($config['identities_level'] ?? 0)] ?? 1;
+$config['disabled_actions'] = array_values(array_unique(array_merge((array) ($config['disabled_actions'] ?? []), ['mail.bounce'])));
+// END Krevia sender policy
+PHP
+    } >"$tmp"
+    if ! cmp -s "$tmp" "$rc"; then
+      if ! php -l "$tmp" >/dev/null 2>&1; then
+        warn "php -l menolak $rc, Roundcube tidak diubah / php -l refused $rc, Roundcube unchanged"
+      # same owner and mode as before (root:kp-webmail 0640), swapped in atomically: Roundcube reads it on every request
+      elif ! { cp "$tmp" "$rc.krevia-new" && chown --reference="$rc" "$rc.krevia-new" && chmod --reference="$rc" "$rc.krevia-new" \
+          && mv -f "$rc.krevia-new" "$rc"; }; then
+        rm -f "$rc.krevia-new"; warn "$rc tidak bisa ditulis / could not be written"
+      fi
+    fi
+    rm -f "$tmp"
+  fi
+  ok "kebijakan pengirim / sender policy (rspamd + Roundcube)"
 }
 
 # ------------------------------------------------------------------------------------------------ Roundcube
