@@ -136,6 +136,10 @@ Tingkat: kritis, tinggi, sedang, rendah, info.
 - 2026-12-11: tombol bahasa hanya mengganti sebagian teks (komponen tidak menggambar ulang); kini seluruh tampilan berganti.
 - 2026-12-11: tugas AutoSSL untuk akun yang sudah dihapus (misalnya akun smoke test) tercatat gagal di dasbor; kini selesai tanpa pekerjaan.
 
+- 2026-12-11: email panel (akun baru, reset kata sandi) tidak pernah terkirim di server produksi karena transport bawaan "kotak keluar". Di `KP_MODE=linux` panel yang belum memilih transport kini mengirim lewat Postfix lokal (sendmail) dari `no-reply@<hostname>`; pilihan yang disimpan tetap menang.
+- 2026-12-11: pelanggan bingung antara nama pengguna hosting dan nama pengguna panel. Login kini juga menerima nama pengguna hosting (masuk sebagai pemilik akun), dan dialog reset kata sandi hosting punya opsi "Jadikan juga kata sandi login panel pelanggan".
+- 2026-12-11: jail fail2ban `krevia-panel` memblokir IP kantor setelah 8 kali salah login (termasuk jawaban 429 milik panel sendiri) selama 1 jam, sehingga panel, SSH, dan halaman yang dimuat bertahap tampak rusak. Kini hanya 401 yang dihitung, 20 kali dalam 10 menit, blokir 15 menit, hanya port panel; ditulis ulang oleh `update.sh`. Halaman yang gagal memuat kodenya (pembaruan atau koneksi putus) memuat ulang sekali secara otomatis.
+
 ## 5. Temuan dan masalah yang masih terbuka
 
 - Pindah folder dokumen antar-filesystem (EXDEV, hanya bila home berada di filesystem berbeda) masih memakai `mv` root pada path biasa; tenant bisa menukar folder induk dengan symlink di sela langkah. Butuh filesystem terpisah dan tindakan admin. Perbaikan: salin dan hapus sebagai user akun, atau pindah lewat handle folder terverifikasi.

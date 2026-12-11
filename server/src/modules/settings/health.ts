@@ -7,7 +7,7 @@ import os from 'node:os';
 import type { FastifyInstance } from 'fastify';
 import { requireRole } from '../../core/auth.ts';
 import { all, get, scalar } from '../../core/db.ts';
-import { getSetting, type MailSettings, type SecuritySettings, type ServerSettings } from '../../core/settings.ts';
+import { getSetting, mailSettings, type MailSettings, type SecuritySettings, type ServerSettings } from '../../core/settings.ts';
 import { sys } from '../../core/system.ts';
 import { sqlDate } from '../../core/util.ts';
 import { config } from '../../config.ts';
@@ -91,7 +91,7 @@ export async function runHealth(req: Parameters<typeof tr>[0]): Promise<{ status
   add('commands', 'system', cmdFailed >= 20 ? 'fail' : cmdFailed > 0 ? 'warn' : 'ok', m('Perintah sistem (24 jam)', 'System commands (24h)'), m(`${cmdFailed} perintah sungguhan gagal.`, `${cmdFailed} real command(s) failed.`), cmdFailed ? m('Periksa Log Perintah.', 'Check the Command Log.') : undefined);
 
   // ---- mail transport
-  const mail = getSetting<MailSettings>('mail');
+  const mail = mailSettings();
   const mailFailed = Number(scalar("SELECT COUNT(*) FROM mail_outbox WHERE status = 'failed' AND created_at >= ?", dayAgo));
   if (mail.transport === 'outbox' && sys.isLinux) {
     add('mail_transport', 'config', 'warn', m('Pengiriman email panel', 'Panel email delivery'), m('Masih memakai "kotak keluar" (tidak benar-benar terkirim). Email reset kata sandi tidak akan sampai.', 'Still using the "outbox" transport (nothing is really sent). Password reset emails will not arrive.'), m('Pilih SMTP atau sendmail di Pengaturan > Email.', 'Choose SMTP or sendmail under Settings > Mail.'));

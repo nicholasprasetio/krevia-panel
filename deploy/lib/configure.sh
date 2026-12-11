@@ -586,12 +586,6 @@ EOF
 # ------------------------------------------------------------------------------------------------ fail2ban, clamav, ufw
 configure_fail2ban() {
   step "fail2ban: sshd, login panel, postfix, dovecot, pure-ftpd"
-  put_file /etc/fail2ban/filter.d/krevia-panel.conf 0644 <<'EOF'
-# Failed panel logins: POST /api/auth/login answered 401/429 in the panel's nginx access log.
-[Definition]
-failregex = ^<HOST> - \S+ \[[^\]]*\] "POST /api/auth/login HTTP/[\d.]+" (?:401|403|429) .*$
-ignoreregex =
-EOF
   put_file /etc/fail2ban/jail.d/10-krevia-install.local 0644 <<EOF
 # Managed by the Krevia installer. The Security module may later write jail.d/krevia.local, which overrides these.
 [DEFAULT]
@@ -602,14 +596,6 @@ maxretry = 5
 [sshd]
 enabled = true
 backend = systemd
-
-[krevia-panel]
-enabled = true
-port = $PANEL_PORT
-filter = krevia-panel
-backend = auto
-logpath = /var/log/krevia/panel-access.log
-maxretry = 8
 
 [postfix]
 enabled = true
@@ -627,11 +613,46 @@ enabled = true
 backend = auto
 logpath = /var/log/syslog
 EOF
+  configure_panel_jail
   touch /var/log/mail.log /var/log/syslog
   svc_enable_now rsyslog
   fail2ban-client -t >/dev/null 2>&1 || warn "fail2ban-client -t melaporkan masalah konfigurasi"
   svc_enable_now fail2ban
   ok "fail2ban"
+}
+
+# fail2ban jail for panel logins, also rewritten by update.sh. Only wrong passwords (401) count, not the panel's own
+# throttle answers (429) or IP allow-list refusals (403), and only the panel port is closed: a whole office often
+# shares one address, and the panel already locks single accounts and slows down an address on its own.
+configure_panel_jail() {
+  local port=${PANEL_PORT:-}
+  [[ -n $port ]] || port=$(kv_get "$KP_ENV_FILE_PATH" KP_PANEL_PORT 2>/dev/null || true)
+  [[ $port =~ ^[0-9]+$ ]] || port=2087
+  put_file /etc/fail2ban/filter.d/krevia-panel.conf 0644 <<'EOF'
+# Failed panel logins: POST /api/auth/login answered 401 in the panel's nginx access log.
+[Definition]
+failregex = ^<HOST> - \S+ \[[^\]]*\] "POST /api/auth/login HTTP/[\d.]+" 401 .*$
+ignoreregex =
+EOF
+  put_file /etc/fail2ban/jail.d/11-krevia-panel.local 0644 <<EOF
+# Managed by Krevia (install and update.sh). The Security module's jail.d/krevia.local still overrides this.
+[krevia-panel]
+enabled = true
+port = $port
+banaction = nftables[type=multiport]
+filter = krevia-panel
+backend = auto
+logpath = /var/log/krevia/panel-access.log
+maxretry = 20
+findtime = 10m
+bantime = 15m
+EOF
+  # older installs kept the jail in the installer file; drop that copy so this file is the only one
+  if [[ -f /etc/fail2ban/jail.d/10-krevia-install.local ]] && grep -q '^\[krevia-panel\]' /etc/fail2ban/jail.d/10-krevia-install.local; then
+    awk '/^\[/{skip=($0=="[krevia-panel]")} !skip' /etc/fail2ban/jail.d/10-krevia-install.local > /etc/fail2ban/jail.d/10-krevia-install.local.new \
+      && cat /etc/fail2ban/jail.d/10-krevia-install.local.new > /etc/fail2ban/jail.d/10-krevia-install.local
+    rm -f /etc/fail2ban/jail.d/10-krevia-install.local.new
+  fi
 }
 
 configure_clamav() {

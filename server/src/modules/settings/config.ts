@@ -12,7 +12,7 @@ import { audit } from '../../core/audit.ts';
 import { requireRole } from '../../core/auth.ts';
 import { all, get, insert, scalar, tx, update } from '../../core/db.ts';
 import { httpError, parse } from '../../core/http.ts';
-import { getSetting, patchSetting, type BrandingSettings, type MailSettings } from '../../core/settings.ts';
+import { getSetting, mailSettings, patchSetting, type BrandingSettings, type MailSettings } from '../../core/settings.ts';
 import { sys } from '../../core/system.ts';
 import { config } from '../../config.ts';
 import { brandingSchema } from './branding.ts';
@@ -154,7 +154,7 @@ function planImport(req: Parameters<typeof tr>[0], settings: Record<string, any>
     const errors = r.success ? [] : zerr(r.error);
     if (r.success) {
       // the same cross-field rules applyMail enforces, checked up front so an import never stops half-way
-      const next = { ...getSetting<MailSettings>('mail'), ...r.data };
+      const next = { ...mailSettings(), ...r.data };
       if (next.transport === 'smtp' && !next.smtp_host) errors.push({ field: 'smtp_host', message: tr(req, m('Isi host SMTP terlebih dahulu.', 'Enter the SMTP host first.')) });
       if (next.transport === 'smtp' && next.smtp_user && !next.smtp_pass) {
         errors.push({ field: 'smtp_pass', message: tr(req, m('Ekspor tidak memuat kata sandi SMTP. Isi kata sandi di Pengaturan > Email dulu, atau kosongkan smtp_user di berkas.', 'Exports never contain the SMTP password. Set the password under Settings > Mail first, or clear smtp_user in the file.')) });

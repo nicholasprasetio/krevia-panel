@@ -7,6 +7,7 @@ import { httpError } from '../../core/http.ts';
 import { setSystemPassword } from '../../core/provision.ts';
 import type { AccountRow } from '../../core/types.ts';
 import { randomPassword } from '../../core/util.ts';
+import { applyPassword } from '../users/common.ts';
 import { zBool, zPassword } from '../../core/validators.ts';
 import { fieldError, getUserRow, minPasswordLength, parse } from './service.ts';
 
@@ -14,13 +15,15 @@ const schema = z.object({
   password: zPassword.optional(),
   generate: zBool.optional(),
   current_password: z.string().max(200).optional(),
+  /** staff only: also make it the owner's panel login password (one password, as in cPanel) */
+  panel_too: zBool.optional(),
 });
 
 /**
  * Customers must confirm with their own panel password (unless a staff member is "logged in as" them);
  * staff need the `accounts.password` privilege. The new password is only ever returned when it was generated.
  */
-export async function changeSystemPassword(req: FastifyRequest, account: AccountRow): Promise<{ ok: true; password?: string; warnings: unknown[] }> {
+export async function changeSystemPassword(req: FastifyRequest, account: AccountRow): Promise<{ ok: true; password?: string; panel_too: boolean; warnings: unknown[] }> {
   const user = requireUser(req);
   const body = parse(schema, req.body, req);
   const generate = body.generate === true;
@@ -41,8 +44,20 @@ export async function changeSystemPassword(req: FastifyRequest, account: Account
   if (password.includes(account.username) && password.length < 14) {
     fieldError(req, 'password', { id: 'Kata sandi tidak boleh memuat nama pengguna hosting.', en: 'The password must not contain the hosting username.' });
   }
+  let panelToo = false;
+  if (body.panel_too === true && user.role !== 'customer') {
+    const owner = getUserRow(account.owner_id);
+    // a reseller may only set the panel password of its own customers; staff and admins are never touched
+    if (!owner || owner.role !== 'customer' || (user.role === 'admin' && owner.parent_id !== user.id)) {
+      fieldError(req, 'panel_too', { id: 'Kata sandi login panel pemilik akun ini tidak dapat Anda ubah.', en: 'You cannot change the panel login password of this account owner.' });
+    }
+  }
   const warnings = await setSystemPassword(account, password);
-  audit(req, 'accounts.password', { accountId: account.id, target: account.username, details: { generated: !body.password } });
-  return { ok: true, ...(body.password ? {} : { password }), warnings };
+  if (body.panel_too === true && user.role !== 'customer') {
+    await applyPassword(getUserRow(account.owner_id)!, password); // ends the owner's sessions and API tokens
+    panelToo = true;
+  }
+  audit(req, 'accounts.password', { accountId: account.id, target: account.username, details: { generated: !body.password, panel_too: panelToo } });
+  return { ok: true, ...(body.password ? {} : { password }), panel_too: panelToo, warnings };
 }
 

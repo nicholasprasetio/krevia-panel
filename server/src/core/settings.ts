@@ -120,6 +120,28 @@ registerSettingDefaults<MailSettings>('mail', {
   from_name: 'Krevia Panel',
 });
 
+const PLACEHOLDER_FROM = 'no-reply@krevia.id';
+
+/**
+ * The mail settings in effect. On a real server (KP_MODE=linux) a panel whose mail transport was never chosen sends
+ * through the local Postfix ("sendmail") instead of only storing messages in the outbox, and the placeholder sender
+ * becomes no-reply@<server hostname>. Simulation keeps the outbox. A saved choice always wins.
+ */
+export function mailSettings(): MailSettings {
+  const s = getSetting<MailSettings>('mail');
+  if (process.env.KP_MODE !== 'linux') return s;
+  let stored: Partial<MailSettings> = {};
+  try {
+    stored = JSON.parse(get<{ value: string }>('SELECT value FROM settings WHERE key = ?', 'mail')?.value ?? '{}') ?? {};
+  } catch {
+    stored = {};
+  }
+  if (!stored.transport) s.transport = 'sendmail';
+  const host = String(getSetting<ServerSettings>('server').hostname ?? '').trim().toLowerCase();
+  if ((!s.from_address || s.from_address === PLACEHOLDER_FROM) && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) s.from_address = `no-reply@${host}`;
+  return s;
+}
+
 export function getSetting<T = any>(key: string, fallback?: T): T {
   const row = get<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
   const def = defaults.has(key) ? defaults.get(key) : fallback;

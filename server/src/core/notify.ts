@@ -10,7 +10,7 @@
  */
 import nodemailer from 'nodemailer';
 import { all, insert, run } from './db.ts';
-import { getSetting, type MailSettings } from './settings.ts';
+import { getSetting, mailSettings } from './settings.ts';
 import { sqlDate } from './util.ts';
 
 export type Level = 'info' | 'success' | 'warning' | 'danger';
@@ -48,7 +48,7 @@ export interface MailInput {
 }
 
 export async function sendMail(mail: MailInput): Promise<{ id: number; status: string }> {
-  const settings = getSetting<MailSettings>('mail');
+  const settings = mailSettings();
   const id = insert('mail_outbox', {
     to_address: mail.to,
     subject: mail.subject,

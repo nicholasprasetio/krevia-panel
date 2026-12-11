@@ -134,6 +134,13 @@ migrate_run_etc
 install -d -m 0755 /var/lib/krevia-acme /var/lib/krevia-acme/.well-known /var/lib/krevia-acme/.well-known/acme-challenge   # shared ACME webroot every vhost now points at
 [[ -f /etc/ufw/before.rules ]] && configure_smtp_egress
 ( source "$SCRIPT_DIR/lib/configure.sh" && configure_mail_sender_policy ) || warn "kebijakan pengirim gagal diterapkan / sender policy not applied"
+if command -v fail2ban-client >/dev/null 2>&1; then
+  if ( source "$SCRIPT_DIR/lib/configure.sh" && configure_panel_jail && fail2ban-client -t >/dev/null 2>&1 && fail2ban-client reload >/dev/null 2>&1 ); then
+    ok "fail2ban: jail login panel / panel login jail"
+  else
+    warn "jail fail2ban panel gagal diperbarui / panel fail2ban jail not updated"
+  fi
+fi
 [[ -f $SCRIPT_DIR/systemd/krevia-panel.service ]] && install -m 0644 "$SCRIPT_DIR/systemd/krevia-panel.service" /etc/systemd/system/krevia-panel.service
 systemctl daemon-reload
 systemctl restart krevia-panel

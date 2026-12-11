@@ -2,6 +2,8 @@
 
 Routes: `GET /auth/meta`, `POST /auth/setup`, `POST /auth/login`, `POST /auth/2fa`, `POST /auth/logout`, `GET /auth/me`, forgot/reset password, impersonation (`/auth/impersonate`, `/auth/impersonate/exit`). Only the behaviour changed by the security review is listed.
 
+`POST /auth/login` `username` may be a panel username, an email address, or (as in cPanel) the username of a hosting account, which signs in the account's customer with that customer's panel password. A matching panel username or email always wins.
+
 ## Panel URL for emailed links (A11)
 Password-reset, credential and welcome mails use the **configured** panel URL only: general settings `panel.panel_url`, else the server hostname stored by the installer (`create-admin.ts --hostname`). `Origin`, `Host` and `X-Forwarded-Host` are never used. With nothing configured: sim mode may fall back to the request origin; linux mode answers **409 `panel_url_not_configured`** and sends nothing. Core: `panelBaseUrl(req)` / `configuredPanelUrl()`. A URL derived from the hostname uses the public panel port: env `KP_PANEL_PORT`, else 2087 behind nginx (unix socket; `KP_PORT` is then only the internal webhook listener), else `KP_PORT`.
 

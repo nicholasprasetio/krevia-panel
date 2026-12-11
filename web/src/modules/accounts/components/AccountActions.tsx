@@ -5,7 +5,7 @@
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CheckCircle2, KeyRound, PackageOpen, PauseCircle, PlayCircle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-  Alert, Badge, Button, confirm, Dialog, FormDialog, FormField, PasswordInput, RadioGroup, ReadonlyField, Select, Spinner, Switch, Textarea,
+  Alert, Badge, Button, Checkbox, confirm, Dialog, FormDialog, FormField, PasswordInput, RadioGroup, ReadonlyField, Select, Spinner, Switch, Textarea,
 } from '@/components/ui';
 import { impersonate } from '@/lib/auth';
 import { api } from '@/lib/api';
@@ -291,9 +291,10 @@ function PackageDialog({ accs, meta, onClose, onBulk, onDone }: { accs: ActionTa
 // ---------------------------------------------------------------- reset password
 
 export function PasswordDialog({ acc, minLength, onClose }: { acc: ActionTarget; minLength?: number; onClose: () => void }) {
-  const form = useForm({ mode: 'generate', password: '' });
+  const form = useForm({ mode: 'generate', password: '', panelToo: true });
   const [result, setResult] = useState<string | null>(null);
-  const save = useApiMutation<{ generate?: boolean; password?: string }, { ok: boolean; password?: string }>({
+  const [panelSet, setPanelSet] = useState(false);
+  const save = useApiMutation<{ generate?: boolean; password?: string; panel_too?: boolean }, { ok: boolean; password?: string; panel_too?: boolean }>({
     url: `/api/admin/accounts/${acc.id}/password`,
     errorToast: false,
     onSuccess: (res) => showWarnings(res),
@@ -304,6 +305,7 @@ export function PasswordDialog({ acc, minLength, onClose }: { acc: ActionTarget;
       <Dialog open onOpenChange={(v) => !v && onClose()} icon={KeyRound} title={t('Kata sandi baru siap', 'New password is ready')} footer={<Button onClick={onClose}>{t('Selesai', 'Done')}</Button>}>
         <div className="grid gap-3">
           <p className="text-sm text-fg-muted">{t('Salin dan kirim ke pelanggan sekarang. Demi keamanan, kata sandi ini tidak ditampilkan lagi.', 'Copy it and send it to the customer now. For security it is not shown again.')}</p>
+          {panelSet && <p className="text-sm text-fg-muted">{t(`Kata sandi ini juga untuk login panel, dengan nama pengguna ${acc.username}.`, `It is also the panel login password, with the username ${acc.username}.`)}</p>}
           <ReadonlyField value={result} />
         </div>
       </Dialog>
@@ -315,14 +317,15 @@ export function PasswordDialog({ acc, minLength, onClose }: { acc: ActionTarget;
       onOpenChange={(v) => !v && onClose()}
       icon={KeyRound}
       title={t(`Reset kata sandi ${acc.username}`, `Reset password of ${acc.username}`)}
-      description={t('Ini mengganti kata sandi sistem akun hosting (FTP/SSH), bukan kata sandi login panel pelanggan.', 'This changes the hosting system password (FTP/SSH), not the customer panel login password.')}
+      description={t('Mengganti kata sandi hosting (FTP/SSH). Centang opsi di bawah agar pelanggan juga login ke panel dengan kata sandi yang sama.', 'Changes the hosting password (FTP/SSH). Tick the option below so the customer also signs in to the panel with the same password.')}
       submitLabel={t('Ganti kata sandi', 'Change password')}
       submitting={form.submitting}
       onSubmit={form.handleSubmit(async (v) => {
         if (v.mode === 'manual' && !v.password) return void form.setError('password', t('Wajib diisi', 'Required'));
         const problem = v.mode === 'manual' ? passwordProblem(v.password, minLength) : null;
         if (problem) return void form.setError('password', tm(problem));
-        const res = await save.mutateAsync(v.mode === 'generate' ? { generate: true } : { password: v.password });
+        const res = await save.mutateAsync({ ...(v.mode === 'generate' ? { generate: true } : { password: v.password }), panel_too: v.panelToo });
+        setPanelSet(!!res.panel_too);
         if (res.password) setResult(res.password);
         else {
           const { toast } = await import('sonner');
@@ -345,6 +348,13 @@ export function PasswordDialog({ acc, minLength, onClose }: { acc: ActionTarget;
             <PasswordInput generate showStrength value={form.values.password} onValueChange={(v) => form.setValue('password', v)} />
           </FormField>
         )}
+        <Checkbox
+          checked={form.values.panelToo}
+          onCheckedChange={(v) => form.setValue('panelToo', v === true)}
+          label={t('Jadikan juga kata sandi login panel pelanggan', 'Also make it the customer panel login password')}
+          description={t(`Pelanggan bisa login dengan nama pengguna ${acc.username}, nama pengguna panel, atau email. Sesi pelanggan yang sedang aktif akan keluar.`, `The customer can sign in with ${acc.username}, the panel username or the email. Active customer sessions are signed out.`)}
+        />
+        {form.errors.panel_too && <p className="text-sm text-danger">{form.errors.panel_too}</p>}
       </div>
     </FormDialog>
   );

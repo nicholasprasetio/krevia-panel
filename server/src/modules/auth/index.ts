@@ -55,6 +55,17 @@ function landingPath(user: UserRow): string {
   return '/hosting';
 }
 
+/**
+ * The user a login name refers to: a panel username or email address, or else (as in cPanel) the username of a hosting
+ * account, which signs in its customer with the customer's panel password. A panel username or email always wins.
+ */
+function loginUser(name: string): UserRow | undefined {
+  return (
+    get<UserRow>('SELECT * FROM users WHERE username = ? OR email = ? ORDER BY id LIMIT 1', name, name) ??
+    get<UserRow>("SELECT u.* FROM accounts a JOIN users u ON u.id = a.owner_id WHERE a.username = ? AND u.role = 'customer' LIMIT 1", name)
+  );
+}
+
 function recordAttempt(username: string, userId: number | null, ip: string, success: boolean, reason: string, ua: string) {
   insert('login_attempts', { username, user_id: userId, ip, success: success ? 1 : 0, reason, user_agent: ua.slice(0, 300) });
 }
@@ -193,7 +204,7 @@ export default defineModule({
       const guard = runLoginGuards({ ip: req.ip, username: body.username, req });
       if (Math.random() < 0.02) throttlePrune();
       // queue per ACCOUNT (not per spelling): the username and the email of one user share a single queue
-      const known = get<{ id: number }>('SELECT id FROM users WHERE username = ? OR email = ? ORDER BY id LIMIT 1', name, name);
+      const known = loginUser(name);
       return withLoginLock(known ? `u${known.id}` : `n:${name}`, async () => {
         // IP-based throttling (brute force protection), evaluated after earlier attempts of this name were recorded
         const recentFails = Number(
@@ -201,7 +212,7 @@ export default defineModule({
         );
         if (!guard.whitelisted && recentFails >= sec.login_max_attempts * 4) throw httpError.tooMany();
 
-        const user = get<UserRow>('SELECT * FROM users WHERE username = ? OR email = ? ORDER BY id LIMIT 1', name, name);
+        const user = loginUser(name);
         const invalid = httpError.unauthorized({ id: 'Nama pengguna atau kata sandi salah.', en: 'Incorrect username or password.' });
         // Same bookkeeping and same answers for known and unknown names (no enumeration by lockout or by timing).
         const identity = user ? `u${user.id}` : `n:${name.slice(0, 120)}`;

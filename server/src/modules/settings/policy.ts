@@ -15,7 +15,7 @@ import { ipAllowed, requireRole } from '../../core/auth.ts';
 import { all, get, insert, run, scalar } from '../../core/db.ts';
 import { httpError, likeTerm, parse } from '../../core/http.ts';
 import { escapeHtml, mailLayout, sendMail } from '../../core/notify.ts';
-import { getSetting, patchSetting, registerSettingDefaults, setSetting, type BrandingSettings, type MailSettings, type SecuritySettings, type ServerSettings } from '../../core/settings.ts';
+import { getSetting, mailSettings, patchSetting, registerSettingDefaults, setSetting, type BrandingSettings, type MailSettings, type SecuritySettings, type ServerSettings } from '../../core/settings.ts';
 import { sys } from '../../core/system.ts';
 import { sqlDate } from '../../core/util.ts';
 import { zEmail, zIpOrCidr } from '../../core/validators.ts';
@@ -180,14 +180,14 @@ export const mailSchema = z
   .strict();
 
 export function mailView() {
-  const { smtp_pass, ...rest } = getSetting<MailSettings>('mail');
+  const { smtp_pass, ...rest } = mailSettings();
   return { ...rest, smtp_pass_set: !!smtp_pass, simulated: sys.isSim };
 }
 
 /** Apply a validated mail patch; returns the new settings. */
 export function applyMail(parsed: z.infer<typeof mailSchema>): MailSettings {
   const { clear_smtp_pass, smtp_pass, ...body } = parsed;
-  const current = getSetting<MailSettings>('mail');
+  const current = mailSettings();
   const next: MailSettings = { ...current, ...body };
   if (clear_smtp_pass) next.smtp_pass = '';
   else if (smtp_pass !== undefined && smtp_pass !== '') next.smtp_pass = smtp_pass;
