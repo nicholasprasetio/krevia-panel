@@ -1,12 +1,18 @@
 # Instalasi Krevia Panel (K-Panel)
 
-Panduan memasang Krevia Panel di server Ubuntu 26.04 LTS. Seluruh perangkat lunak yang dipasang gratis dan sumber terbuka.
+Panduan memasang Krevia Panel di server Ubuntu 26.04 LTS atau 24.04 LTS. Seluruh perangkat lunak yang dipasang gratis dan sumber terbuka.
+
+Ubuntu 24.04: arsip Ubuntu tidak punya PHP 8.5, Dovecot 2.4, dan acme.sh. Installer menambahkan `ppa:ondrej/php`, repositori
+Dovecot CE 2.4 (sidik jari kunci dikunci, paket `dovecot-*` di-pin ke repo.dovecot.org) dan rilis acme.sh 3.1.2 (SHA-256
+dikunci, `/opt/acme.sh` + `/usr/local/bin/acme.sh`). Konfigurasi dasar Dovecot CE disamakan dengan paket Ubuntu
+(`local.conf` dimuat, tanpa login PAM, tanpa ManageSieve). nginx tetap 1.24 dari Ubuntu: installer dan `update.sh` menulis
+`KP_NGINX_HTTP2_LISTEN=1` sehingga HTTP/2 ditulis di baris `listen` (nginx < 1.25.1 tidak mengenal `http2 on;`).
 
 ## 1. Kebutuhan VPS
 
 | Item | Minimum | Disarankan |
 |---|---|---|
-| Sistem operasi | Ubuntu 26.04 LTS (bersih, tanpa panel lain) | sama |
+| Sistem operasi | Ubuntu 26.04 LTS atau 24.04 LTS (bersih, tanpa panel lain) | 26.04 |
 | CPU / RAM | 2 vCPU / 2 GB | 4 vCPU / 4 GB atau lebih |
 | Disk | 30 GB | SSD/NVMe 80 GB+, kuota pengguna aktif pada filesystem `/home` (ext4 atau XFS) |
 | Jaringan | 1 IPv4 publik, akses keluar HTTPS (443) | + IPv6, reverse DNS (PTR) ke nama host server |
@@ -17,6 +23,11 @@ Catatan penting:
 
 - Jangan memasang di server yang sudah berisi nginx/Apache, MariaDB, Postfix, atau BIND dengan konfigurasi sendiri: installer mengambil alih konfigurasi layanan-layanan itu.
 - Port 25 keluar sering diblokir oleh penyedia VPS. Tanpa port 25 keluar, server tidak dapat mengirim email ke server lain (menerima email tetap bisa bila port 25 masuk terbuka). Minta penyedia membukanya sebelum menjual layanan email.
+- Container Virtuozzo/Jelastic (misalnya Dewacloud): firewall platform menulis aturannya sendiri ke iptables container
+  (REJECT sebelum rantai ufw), sehingga port yang dibuka ufw/panel tetap tertutup. Matikan firewall platform di dashboard
+  (Settings → Firewall) lalu jalankan `ufw --force enable` dan `systemctl restart fail2ban`, karena mematikannya ikut
+  mengosongkan iptables. Quota pengguna di container OpenVZ hanya bisa diaktifkan penyedia dari sisi host; tanpa itu batas
+  disk per akun hanya dihitung panel. Image Ubuntu VPS-nya juga membawa `rpcbind` (port 111): ufw memblokirnya.
 - Port 3306 (MariaDB) dan 5432 (PostgreSQL) sengaja tidak dibuka di firewall. Buka sendiri hanya jika pelanggan memerlukan akses database dari luar (`ufw limit 3306/tcp`).
 
 ## 2. Pasang dengan satu perintah
@@ -39,7 +50,7 @@ Opsi (semuanya opsional, semuanya bisa dipakai tanpa interaksi):
 | `--source <dir>` | repositori tempat `install.sh` berada | Sumber kode panel |
 | `--node-major <n>` | `26` | Versi utama Node.js dari nodejs.org (minimum 24) |
 | `--skip-firewall` | (mati) | Jangan ubah ufw |
-| `--force` | (mati) | Lanjut di rilis Ubuntu selain 26.04 (tidak didukung) |
+| `--force` | (mati) | Lanjut di rilis Ubuntu selain 26.04/24.04 (tidak didukung) |
 
 Yang dilakukan installer (aman dijalankan ulang, hasil yang sama):
 

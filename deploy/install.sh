@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Krevia Panel (K-Panel) installer for Ubuntu 26.04 LTS.
+# Krevia Panel (K-Panel) installer for Ubuntu 26.04 LTS and 24.04 LTS (24.04: PHP 8.5, Dovecot 2.4 and acme.sh from
+# upstream repositories, see lib/common.sh "Ubuntu releases").
 #
 #   sudo bash deploy/install.sh --hostname panel.example.com --admin-email you@example.com
 #
@@ -59,8 +60,8 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # ------------------------------------------------------------------------------------------------ preflight
 step "Preflight"
 . /etc/os-release
-if [[ ${ID:-} != ubuntu || ${VERSION_ID:-} != 26.04 ]]; then
-  [[ $FORCE -eq 1 ]] || die "Hanya Ubuntu 26.04 LTS yang didukung (ini: ${PRETTY_NAME:-?}). Gunakan --force untuk memaksa."
+if [[ ${ID:-} != ubuntu || " ${SUPPORTED_UBUNTU[*]} " != *" ${VERSION_ID:-} "* ]]; then
+  [[ $FORCE -eq 1 ]] || die "Hanya Ubuntu ${SUPPORTED_UBUNTU[*]} LTS yang didukung (ini: ${PRETTY_NAME:-?}). Gunakan --force untuk memaksa."
   warn "Rilis tidak didukung (${PRETTY_NAME:-?}) - dilanjutkan karena --force."
 fi
 [[ -d /run/systemd/system ]] || die "systemd tidak berjalan (PID 1 bukan systemd)."
@@ -99,6 +100,7 @@ echo "iptables-persistent iptables-persistent/autosave_v4 boolean false" | debco
 
 APT_OPTS=(-o DPkg::Lock::Timeout=900 -o Acquire::Retries=3)
 apt-get "${APT_OPTS[@]}" update -qq
+if ubuntu_needs_extra_repos; then setup_extra_repos; fi
 PACKAGES=(
   # base
   ca-certificates curl wget gnupg openssl rsync xz-utils unzip zip bzip2 tar gzip git cron logrotate rsyslog procps acl
@@ -117,10 +119,11 @@ PACKAGES=(
   roundcube-core roundcube-sqlite3
   # FTP, quota, security (nftables: fail2ban default banaction calls `nft`; fail2ban only Recommends it)
   pure-ftpd pure-ftpd-common quota ufw nftables fail2ban clamav clamav-freshclam clamav-daemon
-  # TLS issuance (used by the SSL module)
-  acme.sh
 )
+# TLS issuance (used by the SSL module): a distro package on 26.04, the pinned upstream release on 24.04
+if ! ubuntu_needs_extra_repos; then PACKAGES+=(acme.sh); fi
 apt-get "${APT_OPTS[@]}" install -y --no-install-recommends "${PACKAGES[@]}"
+if ubuntu_needs_extra_repos; then install_acme_sh; fi
 # Optional packages (not fatal when missing): cron/unattended upgrades for the Server module
 apt-get "${APT_OPTS[@]}" install -y --no-install-recommends unattended-upgrades needrestart 2>/dev/null || warn "unattended-upgrades/needrestart tidak terpasang"
 ok "paket terpasang"

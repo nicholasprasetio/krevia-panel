@@ -112,14 +112,105 @@ install_node() {
     [[ $got == "$want" ]] || die "Checksum SHA-256 $file tidak cocok (diharapkan $want, dapat $got)"
     ok "checksum SHA-256 cocok"
     mkdir -p "$KP_NODE_ROOT"
-    tar -xJf "$tmp/$file" -C "$KP_NODE_ROOT"
+    # --no-same-owner: the tarball carries the builder's uid (1001), which is a hosting account's uid on this server;
+    # that account would own the node binary the panel runs as root
+    tar --no-same-owner -xJf "$tmp/$file" -C "$KP_NODE_ROOT"
   fi
+  chown -R root:root "$KP_NODE_ROOT"; chmod -R go-w "$KP_NODE_ROOT"
   ln -sfn "$dir" "$KP_NODE_ROOT/current"
   local b
   for b in node npm npx corepack; do
     [[ -e $KP_NODE_ROOT/current/bin/$b ]] && ln -sfn "$KP_NODE_ROOT/current/bin/$b" "/usr/local/bin/$b"
   done
   rm -rf "$tmp"
+}
+
+# ---------------------------------------------------------------- Ubuntu releases
+# 26.04 takes everything from the Ubuntu archive. 24.04 lacks PHP 8.5, Dovecot 2.4 and acme.sh there, so they come from
+# ppa:ondrej/php, the Dovecot CE 2.4 repository (key fingerprint pinned) and a pinned acme.sh release: the panel and the
+# configuration files stay the same on both. nginx stays the distro 1.24 on 24.04 (HTTP/2 on the listen line, see below).
+SUPPORTED_UBUNTU=(26.04 24.04)
+DOVECOT_CE_KEY_FPR=EF0882079FD4ED32BF8B23B2A1B09EF84EDC5219
+DOVECOT_CE_KEYRING=/usr/share/keyrings/krevia-dovecot-ce.gpg
+ACME_SH_VERSION=3.1.2
+ACME_SH_SHA256=a51511ad0e2912be45125cf189401e4ae776ca1a29d5768f020a1e35a9560186
+
+ubuntu_needs_extra_repos() { [[ ${VERSION_ID:-} == 24.04 ]]; }
+
+# 24.04 only, idempotent: ppa:ondrej/php (PHP 8.5; the panel's PHP module uses the same PPA for other versions) and
+# Dovecot CE 2.4 (same /etc/dovecot/local.conf syntax as 26.04). Dovecot packages are pinned to repo.dovecot.org.
+setup_extra_repos() {
+  local tmp codename=${VERSION_CODENAME:-noble} fpr
+  apt-get "${APT_OPTS[@]}" install -y --no-install-recommends ca-certificates curl gnupg software-properties-common
+  if ! grep -rqsE 'ondrej/php' /etc/apt/sources.list.d/; then
+    add-apt-repository -y ppa:ondrej/php || die "ppa:ondrej/php tidak bisa ditambahkan"
+  fi
+  if [[ ! -s $DOVECOT_CE_KEYRING ]]; then
+    tmp=$(mktemp -d)
+    curl -fsSL --retry 3 --max-time 60 https://repo.dovecot.org/DOVECOT-REPO-GPG-2.4 -o "$tmp/key.asc" || die "Gagal mengunduh kunci repo Dovecot"
+    fpr=$(gpg --show-keys --with-colons "$tmp/key.asc" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')
+    [[ $fpr == "$DOVECOT_CE_KEY_FPR" ]] || die "Sidik jari kunci repo Dovecot tidak cocok (diharapkan $DOVECOT_CE_KEY_FPR, dapat ${fpr:-?})"
+    gpg --dearmor <"$tmp/key.asc" >"$tmp/key.gpg"
+    install -m 0644 "$tmp/key.gpg" "$DOVECOT_CE_KEYRING"
+    rm -rf "$tmp"
+  fi
+  printf 'deb [signed-by=%s] https://repo.dovecot.org/ce-2.4-latest/ubuntu/%s %s main\n' "$DOVECOT_CE_KEYRING" "$codename" "$codename" \
+    | put_file /etc/apt/sources.list.d/krevia-dovecot-ce.list 0644
+  put_file /etc/apt/preferences.d/krevia-dovecot-ce 0644 <<'EOF'
+# Managed by the Krevia installer: Dovecot 2.4 from repo.dovecot.org (the Ubuntu 24.04 archive only has 2.3).
+Package: dovecot-*
+Pin: origin repo.dovecot.org
+Pin-Priority: 1001
+EOF
+  apt-get "${APT_OPTS[@]}" update -qq
+  ok "repo tambahan: ppa:ondrej/php, Dovecot CE 2.4"
+}
+
+# acme.sh from the upstream release (SHA-256 pinned) when the distro has no package. The panel calls `acme.sh` from PATH
+# with --home /var/lib/krevia/acme.sh and HTTP-01 webroot only; the wrapper keeps the script's own folder as its home.
+install_acme_sh() {
+  local cur dir=/opt/acme.sh-$ACME_SH_VERSION tmp got
+  cur=$(command -v acme.sh 2>/dev/null || true)
+  if [[ -n $cur && $cur != /usr/local/bin/acme.sh ]]; then ok "acme.sh dari paket distro ($cur)"; return 0; fi
+  if [[ ! -f $dir/acme.sh ]]; then
+    tmp=$(mktemp -d)
+    curl -fsSL --retry 3 --max-time 120 "https://github.com/acmesh-official/acme.sh/archive/refs/tags/$ACME_SH_VERSION.tar.gz" -o "$tmp/acme.tgz" \
+      || die "Gagal mengunduh acme.sh $ACME_SH_VERSION"
+    got=$(sha256sum "$tmp/acme.tgz" | awk '{print $1}')
+    [[ $got == "$ACME_SH_SHA256" ]] || die "Checksum SHA-256 acme.sh tidak cocok (diharapkan $ACME_SH_SHA256, dapat $got)"
+    tar --no-same-owner -xzf "$tmp/acme.tgz" -C /opt
+    rm -rf "$tmp"
+    chown -R root:root "$dir"; chmod -R go-w "$dir"
+  fi
+  ln -sfn "$dir" /opt/acme.sh
+  put_file /usr/local/bin/acme.sh 0755 <<'EOF'
+#!/bin/sh
+# Managed by the Krevia installer: acme.sh upstream release (Ubuntu 24.04 has no acme.sh package).
+exec /opt/acme.sh/acme.sh "$@"
+EOF
+  ok "acme.sh $ACME_SH_VERSION (upstream, SHA-256 cocok)"
+}
+
+# ---------------------------------------------------------------- nginx HTTP/2 syntax
+# `http2 on;` needs nginx >= 1.25.1; Ubuntu 24.04 ships 1.24, where HTTP/2 is a listen parameter (`listen 443 ssl http2;`).
+# The panel renders vhosts by KP_NGINX_HTTP2_LISTEN (config.nginxHttp2Listen); installer templates go through the filter.
+nginx_http2_legacy() {
+  local v
+  v=$(nginx -v 2>&1 | sed -n 's|.*nginx/\([0-9][0-9.]*\).*|\1|p')
+  [[ -n $v ]] && dpkg --compare-versions "$v" lt 1.25.1
+}
+
+# stdin -> stdout: on old nginx drop `http2 on;` and put http2 on every `listen ... ssl;` line
+nginx_http2_filter() {
+  if nginx_http2_legacy; then
+    sed -E '/^[[:space:]]*http2 on;[[:space:]]*$/d; s/^([[:space:]]*listen[[:space:]]+[^;]*[[:space:]]ssl);/\1 http2;/'
+  else
+    cat
+  fi
+}
+
+sync_nginx_http2_flag() {
+  if nginx_http2_legacy; then kv_set "$KP_ENV_FILE_PATH" KP_NGINX_HTTP2_LISTEN 1; else kv_del "$KP_ENV_FILE_PATH" KP_NGINX_HTTP2_LISTEN; fi
 }
 
 # ---------------------------------------------------------------- panel code
@@ -206,6 +297,10 @@ harden_file_modes() {
   if [[ -d $KP_APP_DIR ]]; then chown -R root:root "$KP_APP_DIR" 2>/dev/null || true; chmod -R go-w "$KP_APP_DIR" 2>/dev/null || true; chmod 0755 "$KP_APP_DIR"; fi
   # the rollback copy of the code is executed as root by update.sh: keep it root-only
   if [[ -d /opt/krevia-panel.prev ]]; then chown -R root:root /opt/krevia-panel.prev 2>/dev/null || true; chmod 0700 /opt/krevia-panel.prev; fi
+  # Node.js runs the panel as root: installs before --no-same-owner left it owned by uid 1001 (a hosting account)
+  if [[ -d $KP_NODE_ROOT ]]; then chown -R root:root "$KP_NODE_ROOT" 2>/dev/null || true; chmod -R go-w "$KP_NODE_ROOT" 2>/dev/null || true; fi
+  # acme.sh upstream release (Ubuntu 24.04) is run as root too
+  for _d in /opt/acme.sh-*; do [[ -d $_d ]] && { chown -R root:root "$_d"; chmod -R go-w "$_d"; }; done
   install -d -m 0700 -o root -g root "$KP_ETC_DIR"
   if [[ -f $KP_ENV_FILE_PATH ]]; then chown root:root "$KP_ENV_FILE_PATH"; chmod 0600 "$KP_ENV_FILE_PATH"; fi
   if [[ -d $KP_DATA_PATH ]]; then chown root:root "$KP_DATA_PATH"; chmod 0700 "$KP_DATA_PATH"; fi

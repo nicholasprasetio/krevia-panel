@@ -1,6 +1,6 @@
 # Status K-Panel (Krevia Panel)
 
-Terakhir diperbarui: 2026-12-10. Dokumen ini ditulis apa adanya: yang disebut "terverifikasi" memang dijalankan di Linux sungguhan (Ubuntu 26.04 dengan systemd, distro WSL `KreviaTest`), bukan hanya dibaca dari kode.
+Terakhir diperbarui: 2026-12-14. Dokumen ini ditulis apa adanya: yang disebut "terverifikasi" memang dijalankan di Linux sungguhan (Ubuntu 26.04 dengan systemd, distro WSL `KreviaTest`), bukan hanya dibaca dari kode.
 
 ## 1. Ringkasan
 
@@ -8,6 +8,12 @@ Terakhir diperbarui: 2026-12-10. Dokumen ini ditulis apa adanya: yang disebut "t
 - Pemasangan (`deploy/install.sh`) dijalankan beberapa kali di `KreviaTest`, termasuk dari snapshot bersih. Hasilnya idempoten (KP_SECRET dan admin awal tidak berubah). `deploy/update.sh` dan `deploy/smoke-test.sh` lulus.
 - 29 temuan audit keamanan awal (A1-A17, B1-B12) sudah ditangani: 28 diperbaiki, 1 tidak bisa direproduksi (B9). Verifikator dan jalur uji Linux menemukan 20 temuan tambahan; semuanya sudah diperbaiki (N16 terakhir, pada 2026-12-11). Temuan paling berat, N17 (pelanggan bisa membuat panel mengambil alih `/etc` lewat symlink), ditutup dan diuji dengan percobaan eksploit nyata pada 2026-12-09. Yang masih terbuka ada di bagian 5.
 - Audit sebelum commit git pertama menemukan 3 masalah (G1-G3: seed demo bisa jalan di mode linux, `.env` ikut ter-deploy, data contoh memakai pengenal dunia nyata); semuanya diperbaiki 2026-12-10, termasuk celah yang ditemukan review lanjutan atas perbaikan itu (bagian 3.3).
+- 2026-12-13/14: produksi dipindah dari DewaVPS (Ubuntu 26.04) ke Dewacloud env `krevia` (container Virtuozzo, Ubuntu 24.04).
+  Installer kini mendukung 24.04 (lihat `docs/INSTALL.md`, `docs/LINUX_STACK.md`); smoke test di node itu 80/80.
+  Perbaikan dari jalur ini: BIND gagal start karena pemilik numerik basi dari image, Dovecot CE tidak memuat `local.conf`
+  dan memakai PAM, sintaks HTTP/2 nginx 1.24, serta celah N-node: berkas Node.js di `/opt/node` dimiliki uid 1001
+  (pada server produksi = akun hosting, padahal panel menjalankannya sebagai root); kini dibongkar sebagai root dan
+  `harden_file_modes` memperbaiki instalasi lama. Di DewaVPS tidak ada berkas yang berubah sejak dipasang.
 - Belum ada audit keamanan independen. Panel ini berjalan sebagai root di server yang dipakai banyak tenant, jadi lakukan uji penetrasi pihak ketiga sebelum menjual hosting ke pelanggan umum.
 - Yang belum bisa diuji di WSL: kuota disk per pengguna, AppArmor, DNS publik/PTR/port 25, sertifikat Let's Encrypt produksi, tujuan cadangan S3/SFTP, perubahan zona waktu dan hostname. Rinciannya di bagian 6.
 
@@ -168,7 +174,7 @@ Tingkat: kritis, tinggi, sedang, rendah, info.
 
 ## 7. Checklist go-live di VPS
 
-1. VPS bersih Ubuntu 26.04 (installer menolak rilis lain tanpa `--force`), akses root, IP publik tetap, minimal 4 GB RAM dan 40 GB disk. Atur hostname FQDN yang benar dan zona waktu.
+1. VPS bersih Ubuntu 26.04 atau 24.04 (installer menolak rilis lain tanpa `--force`; di container Virtuozzo/Dewacloud matikan firewall platform, lihat `docs/INSTALL.md`), akses root, IP publik tetap, minimal 4 GB RAM dan 40 GB disk. Atur hostname FQDN yang benar dan zona waktu.
 2. DNS: A/AAAA untuk hostname panel, `ns1`/`ns2` dengan glue record di registrar, PTR (reverse DNS) untuk IP server ke hostname mail, bila perlu rekam MX/SPF/DMARC untuk domain pertama.
 3. Tanyakan ke penyedia VPS apakah port 25 keluar dibuka (banyak yang memblokirnya). Tanpa itu email keluar tidak akan sampai.
 4. Salin repo ke server, lalu `bash deploy/install.sh` (opsi: `--panel-port`, `--admin-user`, `--source`; lihat `docs/INSTALL.md`). Simpan kredensial admin awal dari `/root/krevia-initial-admin.txt`, lalu hapus berkasnya.

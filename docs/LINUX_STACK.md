@@ -25,6 +25,22 @@
 | ACME | acme.sh (distro package!), certbot | 3.1.2 / 4.0.0 |
 | Misc | rsync, openssh-server, unzip | 3.5.2 / 10.2p1 / 6.0 |
 
+## Ubuntu 24.04 LTS (noble) - differences (verified 2026-12-13 on a Dewacloud Virtuozzo container)
+
+| Component | Source on 24.04 | Version | Note |
+|---|---|---|---|
+| nginx | Ubuntu | 1.24.0 | no `http2 on;` (needs 1.25.1): `KP_NGINX_HTTP2_LISTEN=1`, HTTP/2 on the `listen` line (core/webserver.ts `tlsListen`) |
+| PHP 8.5 | ppa:ondrej/php | 8.5.13 | same `php8.5-*` package names |
+| Dovecot | repo.dovecot.org ce-2.4-latest (pinned) | 2.4.5 | CE base config differs: installer `dovecot_ce_base` loads local.conf, drops PAM passdb, Ubuntu namespace/special-use, no ManageSieve |
+| acme.sh | upstream 3.1.2 tarball (SHA-256 pinned) | 3.1.2 | `/opt/acme.sh` + wrapper `/usr/local/bin/acme.sh` |
+| rspamd | Ubuntu | 3.8.1 | same as 26.04 |
+| Roundcube | Ubuntu | 1.6.6 | logs PHP 8.5 deprecations (harmless); webmail smoke checks pass |
+| redis-server | Ubuntu | 7.0.15 | cannot read RDB v12 written by 26.04's Redis: an app cache moved from 26.04 starts empty |
+| MariaDB / PostgreSQL / BIND | Ubuntu | 10.11 / 16 / 9.18 | |
+
+Smoke test (`deploy/smoke-test.sh`) on 24.04: 80/80. Image quirks fixed by the installer: stale numeric owners of
+`/etc/bind` + `/var/cache/bind` (named did not start), Node.js tarball extracted with the builder's uid 1001.
+
 ## Installer (deploy/install.sh) - what it configures on top of the packages
 
 Verified on Ubuntu 26.04.1 in WSL distro "KreviaTest" (see `docs/INSTALL.md` for the operator guide, `deploy/smoke-test.sh` for the real-Linux API smoke test).

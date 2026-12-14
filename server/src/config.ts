@@ -97,6 +97,11 @@ export const config = {
    */
   trustProxyPeers: (env.KP_SOCKET ? true : env.KP_TRUST_PROXY === '1' ? ['127.0.0.1', '::1'] : false) as boolean | string[],
   sessionTtlHours: Number(env.KP_SESSION_TTL_HOURS ?? 12),
+  /**
+   * nginx older than 1.25.1 (Ubuntu 24.04 ships 1.24) does not know the `http2 on;` directive: HTTP/2 goes on the
+   * listen line instead (`listen 443 ssl http2;`). The installer and update.sh set KP_NGINX_HTTP2_LISTEN=1 from `nginx -v`.
+   */
+  nginxHttp2Listen: env.KP_NGINX_HTTP2_LISTEN === '1',
   /** Base directory where hosting accounts live on the real server. */
   homeBase: env.KP_HOME_BASE ?? '/home',
   logLevel: env.KP_LOG_LEVEL ?? (env.NODE_ENV === 'production' ? 'info' : 'warn'),

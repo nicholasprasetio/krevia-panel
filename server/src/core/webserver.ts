@@ -12,6 +12,7 @@
  * Writes are validated with `nginx -t` and rolled back on failure.
  */
 import path from 'node:path';
+import { config } from '../config.ts';
 import { all, get, json } from './db.ts';
 import { HttpError } from './http.ts';
 import { escapeHtml } from './notify.ts';
@@ -23,6 +24,16 @@ export const NGINX_SITES = '/etc/nginx/sites-enabled';
 export const LOG_DIR = '/var/log/krevia/domains';
 /** Shared ACME HTTP-01 webroot (written by acme.sh as root; never inside a customer home). */
 export const ACME_WEBROOT = '/var/lib/krevia-acme';
+
+/**
+ * TLS listen lines with HTTP/2 for one port: `http2 on;` on nginx >= 1.25.1, the `http2` listen parameter on older
+ * nginx (Ubuntu 24.04 ships 1.24, which rejects the directive; config.nginxHttp2Listen comes from the installer).
+ */
+export function tlsListen(port: number | string = 443): string[] {
+  return config.nginxHttp2Listen
+    ? [`listen ${port} ssl http2;`, `listen [::]:${port} ssl http2;`]
+    : [`listen ${port} ssl;`, `listen [::]:${port} ssl;`, 'http2 on;'];
+}
 
 export interface VhostContext {
   account: AccountRow;
@@ -263,9 +274,7 @@ export function renderSite(ctx: VhostContext): string {
       '',
       'server {',
       ...indent([
-        'listen 443 ssl;',
-        'listen [::]:443 ssl;',
-        'http2 on;',
+        ...tlsListen(443),
         ...common,
         `ssl_certificate ${ctx.ssl.cert};`,
         `ssl_certificate_key ${ctx.ssl.key};`,

@@ -7,6 +7,7 @@ import { auditSystem } from '../../core/audit.ts';
 import { get, insert, run, tx, update } from '../../core/db.ts';
 import { httpError, type Msg } from '../../core/http.ts';
 import { sys } from '../../core/system.ts';
+import { tlsListen } from '../../core/webserver.ts';
 import { AcmeError, acmeIssue, checkDns, dnsProblemMsg } from './acme.ts';
 import { buildChain, certCoversHost, createLeafCertificate, describeCert, generateRsaKeyPem, keyMatchesCert, normalizePrivateKey, splitPem } from './certs.ts';
 import { rebuildMailSni } from './mailsni.ts';
@@ -86,9 +87,7 @@ server {
   if (panel && mail) {
     conf += `
 server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
-    http2 on;
+${tlsListen(443).map((l) => `    ${l}`).join('\n')}
     server_name ${mail};
     ssl_certificate     ${serviceDir('mail')}/fullchain.pem;
     ssl_certificate_key ${serviceDir('mail')}/privkey.pem;

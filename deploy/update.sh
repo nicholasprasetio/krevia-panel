@@ -124,6 +124,11 @@ fi
 step "Restart layanan"
 # unix socket + loopback-only webhook listener + no-shell sshd group (idempotent migration of older installs)
 migrate_panel_socket "$SOURCE_DIR/deploy/nginx" || true
+# HTTP/2 syntax for this nginx (1.24 on Ubuntu 24.04 rejects `http2 on;`): env flag for the panel's vhosts + the panel vhost itself
+sync_nginx_http2_flag
+if nginx_http2_legacy && grep -q 'http2 on;' /etc/nginx/conf.d/10-krevia-panel.conf 2>/dev/null; then
+  nginx_http2_filter </etc/nginx/conf.d/10-krevia-panel.conf | put_file /etc/nginx/conf.d/10-krevia-panel.conf 0644
+fi
 configure_ssh_hosting
 ensure_modsecurity_base
 sync_noshell_group
