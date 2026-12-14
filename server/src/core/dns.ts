@@ -60,12 +60,33 @@ export function defaultRecords(zone: string, ip: string): RecordInput[] {
   if (defaultRecordsProvider) {
     try {
       const custom = defaultRecordsProvider(zone, ip);
-      if (custom?.length) return custom;
+      if (custom?.length) return withNameserverGlue(zone, custom);
     } catch (err) {
       console.error('[dns] template provider failed, using built-in records:', err);
     }
   }
-  return builtinDefaultRecords(zone, ip);
+  return withNameserverGlue(zone, builtinDefaultRecords(zone, ip));
+}
+
+/**
+ * A zone whose own name holds the server's nameservers (prasetiokreasi.com for ns1/ns2.prasetiokreasi.com) must carry
+ * their address records, or BIND refuses to load it ("NS has no address records") and account creation fails.
+ * Adds an A/AAAA for each in-zone nameserver the records do not already resolve (ns IP from server settings, else the server IP).
+ */
+export function withNameserverGlue(zone: string, recs: RecordInput[]): RecordInput[] {
+  const s = getSetting<ServerSettings>('server');
+  const apex = zone.toLowerCase().replace(/\.$/, '');
+  const out = [...recs];
+  for (const [ns, nsIp] of [[s.ns1, s.ns1_ip], [s.ns2, s.ns2_ip]] as const) {
+    const host = (ns ?? '').toLowerCase().replace(/\.$/, '');
+    if (!host || (host !== apex && !host.endsWith(`.${apex}`))) continue;
+    const name = host === apex ? '@' : host.slice(0, -(apex.length + 1));
+    if (out.some((r) => (r.type === 'A' || r.type === 'AAAA') && r.name.toLowerCase() === name)) continue;
+    const addr = nsIp || s.ip_address;
+    if (!addr || !isIP(addr)) continue;
+    out.push({ name, type: isIP(addr) === 6 ? 'AAAA' : 'A', content: addr, ttl: s.default_ttl || 14400, managed_by: 'system' });
+  }
+  return out;
 }
 
 /** Built-in default records (used when no template is configured). */

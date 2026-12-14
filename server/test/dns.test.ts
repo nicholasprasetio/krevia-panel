@@ -1026,3 +1026,25 @@ describe('dns: review hardening', () => {
     }
   });
 });
+
+describe('dns: nameserver glue in a zone that holds the nameservers', () => {
+  it('adds A records for in-zone ns hosts, keeps existing ones and ignores out-of-zone ns', async () => {
+    const settings = await import('../src/core/settings.ts');
+    const before = settings.getSetting<any>('server');
+    try {
+      settings.patchSetting<any>('server', { ns1: 'ns1.glue.test', ns2: 'ns2.elsewhere.test', ns1_ip: '203.0.113.7', ns2_ip: '' });
+      const recs = dnsCore.withNameserverGlue('glue.test', [{ name: '@', type: 'A', content: '198.51.100.1' } as any]);
+      const glue = recs.filter((r) => r.name === 'ns1');
+      assert.equal(glue.length, 1);
+      assert.equal(glue[0]!.type, 'A');
+      assert.equal(glue[0]!.content, '203.0.113.7');
+      assert.ok(!recs.some((r) => r.name.startsWith('ns2')), 'ns2 is not under glue.test');
+      const kept = dnsCore.withNameserverGlue('glue.test', [{ name: 'ns1', type: 'A', content: '192.0.2.9' } as any]);
+      assert.deepEqual(kept.filter((r) => r.name === 'ns1').map((r) => r.content), ['192.0.2.9']);
+      assert.equal(dnsCore.defaultRecords('glue.test', '198.51.100.1').filter((r) => r.name === 'ns1' && r.type === 'A').length, 1);
+      assert.equal(dnsCore.withNameserverGlue('other.test', []).length, 0);
+    } finally {
+      settings.setSetting('server', before);
+    }
+  });
+});
