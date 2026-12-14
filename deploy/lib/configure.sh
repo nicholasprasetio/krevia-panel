@@ -143,6 +143,7 @@ configure_postfix() {
   ensure_line /etc/aliases "root: root"  # keep newaliases happy
   newaliases 2>/dev/null || true
   postfix check
+  fix_template_orphans
   svc_enable_now postfix
   ok "postfix"
 }

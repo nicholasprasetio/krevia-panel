@@ -372,6 +372,52 @@ migrate_run_etc() {
   return 0
 }
 
+# Some VPS templates (Dewacloud/Virtuozzo Ubuntu 24.04) ship ~100 packages whose files are on disk but which dpkg does not
+# list as installed, so apt never patches them. Three kinds of trouble follow, all fixed here (idempotent, install + update):
+# - exim4: its units stay enabled after postfix replaced the package and fail at every boot ("chown: invalid group
+#   root:Debian-exim"); /usr/sbin/exim4 stays setuid root. Mask the units, drop the setuid bit (reversible with
+#   `systemctl unmask` / `chmod u+s`). Only when no installed package owns the binary, so a real exim is never touched.
+# - xinetd: an unpatched root daemon running with no service enabled. Mask it under the same "not owned" rule, and only
+#   when /etc/xinetd.d enables nothing.
+# - sudo, cifs-utils, plocate: setuid/setgid tools (plocate even runs setgid "postdrop", its old gid number) that would
+#   never get security updates. Install their packages so dpkg owns and patches them; existing configs are kept
+#   (--force-confold: the platform agent's /etc/sudoers.d entry survives). Skipped if apt would remove anything.
+fix_template_orphans() {
+  local u masked=() p reg=()
+  if ! dpkg -S /usr/sbin/exim4 >/dev/null 2>&1; then
+    [[ -u /usr/sbin/exim4 ]] && chmod u-s /usr/sbin/exim4 && ok "setuid dicabut dari /usr/sbin/exim4 tanpa paket / setuid dropped from unpackaged exim4"
+    for u in exim4.service exim4-base.service exim4-base.timer; do
+      systemctl cat "$u" >/dev/null 2>&1 || continue
+      [[ $(systemctl is-enabled "$u" 2>/dev/null) == masked ]] && continue
+      systemctl disable --now "$u" >/dev/null 2>&1 || true
+      systemctl reset-failed "$u" >/dev/null 2>&1 || true
+      systemctl mask "$u" >/dev/null 2>&1 && masked+=("$u")
+    done
+  fi
+  if [[ -x /usr/sbin/xinetd ]] && ! dpkg -S /usr/sbin/xinetd >/dev/null 2>&1 \
+     && ! grep -qsE '^[[:space:]]*disable[[:space:]]*=[[:space:]]*no' /etc/xinetd.conf /etc/xinetd.d/*; then
+    if systemctl cat xinetd.service >/dev/null 2>&1 && [[ $(systemctl is-enabled xinetd.service 2>/dev/null) != masked ]]; then
+      systemctl disable --now xinetd.service >/dev/null 2>&1 || true
+      systemctl mask xinetd.service >/dev/null 2>&1 && masked+=(xinetd.service)
+    fi
+  fi
+  [[ ${#masked[@]} -gt 0 ]] && ok "unit sisa template dimatikan / orphan template units masked (${masked[*]})"
+  for p in sudo cifs-utils plocate; do
+    [[ -f /var/lib/dpkg/info/$p.list ]] || continue
+    [[ $(dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null) == ii* ]] && continue
+    reg+=("$p")
+  done
+  [[ ${#reg[@]} -eq 0 ]] && return 0
+  if apt-get -s install --no-install-recommends "${reg[@]}" 2>/dev/null | grep -q '^Remv'; then
+    warn "paket tanpa catatan dpkg tidak dipasang ulang (apt akan menghapus paket lain) / unregistered packages left as is: ${reg[*]}"
+  elif DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confold "${reg[@]}" >/dev/null 2>&1; then
+    ok "paket didaftarkan ulang agar ikut update keamanan / packages registered for security updates: ${reg[*]}"
+  else
+    warn "gagal memasang ulang paket / could not register packages: ${reg[*]}"
+  fi
+  return 0
+}
+
 # ---------------------------------------------------------------- webmail (Roundcube) isolation
 # Roundcube's PHP-FPM pool runs as its own system user instead of www-data: www-data is nginx's user and can therefore
 # connect to the panel unix socket (/run/krevia/panel.sock, group www-data) and read whatever nginx can read. kp-webmail is

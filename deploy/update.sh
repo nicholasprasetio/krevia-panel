@@ -130,6 +130,7 @@ if nginx_http2_legacy && grep -q 'http2 on;' /etc/nginx/conf.d/10-krevia-panel.c
   nginx_http2_filter </etc/nginx/conf.d/10-krevia-panel.conf | put_file /etc/nginx/conf.d/10-krevia-panel.conf 0644
 fi
 configure_ssh_hosting
+fix_template_orphans
 ensure_modsecurity_base
 sync_noshell_group
 harden_file_modes
