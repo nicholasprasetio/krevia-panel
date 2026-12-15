@@ -176,6 +176,7 @@ Ringkasan (langkah lengkap, opsi, DNS, SSL, firewall, update, cadangan, dan peme
 Hal yang wajib diperhatikan:
 
 - Server harus **bersih**: jangan dipasang di server yang sudah berisi nginx/Apache, MariaDB, Postfix, atau BIND dengan konfigurasi sendiri.
+- Jangan menghapus atau menimpa `/root/.ssh/authorized_keys` dan kunci privat di `/root/.ssh`. Pada Dewacloud, akses SSH Gate dan Web SSH bergantung pada kunci yang platform taruh di sana. Installer tidak menyentuh berkas itu.
 - Port 25 keluar sering diblokir penyedia VPS; tanpa itu email tidak bisa dikirim ke luar.
 - Cadangkan `/var/lib/krevia/` dan `/etc/krevia/` di luar server (lihat INSTALL.md bagian 8).
 - **Jangan menyalakan mode demo di produksi** (lihat peringatan di atas).
