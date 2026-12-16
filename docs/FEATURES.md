@@ -65,6 +65,10 @@ Personal area `/account/…`, every role.
   list all domains of the account (type, docroot, PHP, HTTPS, redirect, status), create addon (docroot suggestion),
   subdomain (label + parent domain), alias/parked (points to a site); edit docroot, PHP version, **force HTTPS**,
   **www / non-www** canonical, **maintenance mode** (503 page with custom message, IP allowlist), delete (keep or delete files).
+  **HTTPS security headers** on every generated vhost (nosniff, SAMEORIGIN, Referrer-Policy, Permissions-Policy, plus the
+  existing HSTS when force HTTPS is on). An upstream application header is kept instead of duplicated. Per-site overrides
+  live in `domains.settings.security_headers`; extra `add_header` lines (a CSP) go in `/etc/nginx/snippets/krevia-site/<domain>.conf`
+  and survive rebuilds.
   **Redirects**: 301/302/307/308, from domain(+path, wildcard keep-path) to URL, www handling — via vhost contributor.
   "Served" check (HTTP probe of the domain in linux mode; simulated in sim) and nginx config preview for staff.
 - Admin: all domains (scoped) with filters, **domain security**: blocked domain list (super admin; e.g. bank names, own
