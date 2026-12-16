@@ -34,8 +34,8 @@ server {
     server_tokens off;
     access_log /var/log/krevia/panel-access.log;
 
-    add_header X-Content-Type-Options nosniff always;
-    add_header Referrer-Policy same-origin always;
+    # X-Content-Type-Options / Referrer-Policy / X-Frame-Options / CSP are sent by the panel itself (server/src/app.ts SECURITY_HEADERS);
+    # do not add them here too, or each header is sent twice.
 
     location /api/ {
         proxy_pass http://krevia_panel_backend;

@@ -97,7 +97,7 @@ export function Sidebar({ area, brand, sections: rawSections, footer, collapsed 
                   <DropdownMenuLabel>{tm(section.label)}</DropdownMenuLabel>
                   {section.items.map((item) => (
                     <DropdownMenuItem key={item.key} asChild icon={item.icon}>
-                      <Link to={item.to} onClick={onNavigate} aria-current={item.key === activeKey ? 'page' : undefined}>
+                      <Link to={item.to} onClick={onNavigate} aria-current={item.key === activeKey ? 'page' : undefined} {...(item.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
                         {tm(item.label)}
                       </Link>
                     </DropdownMenuItem>
@@ -163,6 +163,7 @@ function SideLink({ item, active, rail, sub, onNavigate }: { item: NavItem; acti
     <Link
       to={item.to}
       onClick={onNavigate}
+      {...(item.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'kp-focus group relative flex items-center gap-3 rounded-lg font-medium transition-colors',

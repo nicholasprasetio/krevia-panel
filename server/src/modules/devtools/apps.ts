@@ -436,7 +436,16 @@ export async function runAppTask(
       return;
     }
     if (app.runtime === 'node') {
-      if (!(await has('package.json'))) throw bad('File package.json tidak ditemukan di folder aplikasi.', 'package.json was not found in the application folder.');
+      if (!(await sys.exists(root)))
+        throw bad(
+          `Folder aplikasi "${app.app_root}" belum ada di akun Anda. Buat folder tersebut dan unggah file aplikasi (termasuk package.json) lewat File Manager, atau ubah Application root pada pengaturan aplikasi, lalu pasang dependensi lagi.`,
+          `The application folder "${app.app_root}" does not exist in your account yet. Create it and upload your app files (including package.json) with the File Manager, or change the Application root in the app settings, then install the dependencies again.`,
+        );
+      if (!(await has('package.json')))
+        throw bad(
+          `File package.json tidak ditemukan di folder aplikasi "${app.app_root}". Unggah package.json ke folder tersebut (atau jalankan "npm init -y" di terminal), lalu pasang dependensi lagi.`,
+          `package.json was not found in the application folder "${app.app_root}". Upload package.json to that folder (or run "npm init -y" in the terminal), then install the dependencies again.`,
+        );
       await step('npm', [(await has('package-lock.json')) ? 'ci' : 'install', '--no-audit', '--no-fund', ...(app.mode === 'production' ? ['--omit=dev'] : [])], 'added 54 packages in 4s');
       if (sys.isSim) await writeUserFile(account, `${root}/node_modules/.kp-installed`, `${new Date().toISOString()}\n`);
     } else if (app.runtime === 'python') {

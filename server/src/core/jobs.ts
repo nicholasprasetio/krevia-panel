@@ -8,6 +8,7 @@
  */
 import { all, get, insert, json, run } from './db.ts';
 import { sqlDate } from './util.ts';
+import { HttpError } from './http.ts';
 
 export interface JobContext<P = any> {
   id: number;
@@ -130,7 +131,13 @@ async function runJob(row: JobRow) {
       row.id,
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    // Customer-facing errors are bilingual (HttpError.msg): keep both halves so the Background jobs page is readable in Indonesian too.
+    const message =
+      err instanceof HttpError && typeof err.msg !== 'string' && err.msg.id !== err.msg.en
+        ? `${err.msg.id} / ${err.msg.en}`
+        : err instanceof Error
+          ? err.message
+          : String(err);
     ctx.log(`ERROR: ${message}`);
     run(`UPDATE jobs SET status = 'failed', error = ?, finished_at = ? WHERE id = ?`, message, sqlDate(), row.id);
   } finally {

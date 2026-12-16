@@ -896,6 +896,6 @@ describe('files: TOCTOU hardening of root file operations (B11)', () => {
     symlinkSync(join(d, 'real.txt'), join(d, 'link.txt'));
     const fh = await openChecked(join(d, 'real.txt'), 0);
     await fh.close();
-    await assert.rejects(openChecked(join(d, 'link.txt'), 0), (e: any) => e.statusCode === 403);
+    await assert.rejects(openChecked(join(d, 'link.txt'), 0), (e: any) => (e.statusCode ?? e.status) === 403);
   });
 });
