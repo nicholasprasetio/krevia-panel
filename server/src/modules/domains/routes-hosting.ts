@@ -10,6 +10,7 @@ import { countDomains, createDomain, defaultDocroot, deleteDomain, updateDomain 
 import { getSetting, type ServerSettings } from '../../core/settings.ts';
 import type { AccountRow, DomainRow } from '../../core/types.ts';
 import { zBool, zDomain, zId, zLabel, zPhpVersion, zRelPath } from '../../core/validators.ts';
+import { presentSecurityHeaders, saveSecurityHeaderSettings, securityHeaderPatchSchema } from '../../core/security-headers.ts';
 import { previewSite, rebuildPools, rebuildSite, siteConfPath } from '../../core/webserver.ts';
 import { DEFAULT_MESSAGE, DEFAULT_TITLE, canonicalIp, maintenanceInput, readMaintenance, renderMaintenancePage, type MaintenanceSettings } from './maintenance.ts';
 import { probeDomain } from './probe.ts';
@@ -365,6 +366,32 @@ export function registerHostingRoutes(app: FastifyInstance) {
       }
     }
     return { enabled: body.enabled, results };
+  });
+
+  // ------------------------------------------------------------------ HTTPS security headers
+  app.get('/accounts/:accountId/domains/:domainId/security-headers', async (req) => {
+    const account = domainsAccount(req);
+    const d = loadDomain(account, idOf(req, 'domainId'));
+    if (d.type === 'alias') throw httpError.badRequest({ id: 'Alias mengikuti situs tujuan.', en: 'An alias follows its target site.' });
+    return presentSecurityHeaders(d);
+  });
+
+  app.put('/accounts/:accountId/domains/:domainId/security-headers', async (req) => {
+    const account = domainsAccount(req, true);
+    const d = loadDomain(account, idOf(req, 'domainId'));
+    if (d.type === 'alias') {
+      const parent = siteOf(d);
+      throw httpError.badRequest({
+        id: `Alias mengikuti situs ${parent.name}. Atur header keamanan pada domain tersebut.`,
+        en: `An alias follows the site ${parent.name}. Set security headers on that domain.`,
+      });
+    }
+    const input = parse(securityHeaderPatchSchema, req.body, req);
+    if (!Object.keys(input).length) throw httpError.badRequest({ id: 'Tidak ada perubahan yang dikirim.', en: 'No changes were sent.' });
+    const prevSettings = d.settings;
+    await withSiteRebuild(d.id, () => saveSecurityHeaderSettings(d, input), () => update('domains', d.id, { settings: prevSettings }));
+    audit(req, 'domains.security_headers', { accountId: account.id, target: d.name, details: input });
+    return presentSecurityHeaders(loadDomain(account, d.id));
   });
 
   // ------------------------------------------------------------------ redirects

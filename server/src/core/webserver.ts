@@ -10,12 +10,17 @@
  *
  * After changing anything that affects a site call rebuildSite(domainId) or rebuildAccount(accountId).
  * Writes are validated with `nginx -t` and rolled back on failure.
+ *
+ * HTTPS server blocks get security headers from security-headers.ts (not a contributor, so a suspended
+ * site still gets them). Hand-edited lines in the vhost file are replaced on every rebuild; extra
+ * add_header directives belong in /etc/nginx/snippets/krevia-site/<domain>.conf.
  */
 import path from 'node:path';
 import { config } from '../config.ts';
 import { all, get, json } from './db.ts';
 import { HttpError } from './http.ts';
 import { escapeHtml } from './notify.ts';
+import { inheritSecurityHeaders, securityHeadersFor } from './security-headers.ts';
 import { getSetting, type ServerSettings } from './settings.ts';
 import { sys } from './system.ts';
 import type { AccountRow, DomainRow } from './types.ts';
@@ -196,6 +201,17 @@ export function renderSite(ctx: VhostContext): string {
   const rootLocation = [...frags].reverse().find((f) => f.rootLocation)?.rootLocation;
   const disablePhp = frags.some((f) => f.disablePhp);
   const d = ctx.domain;
+  const sec = ctx.ssl
+    ? securityHeadersFor({ domainId: d.id, domainName: d.name, forceHttps: !!d.force_https, settings: ctx.settings })
+    : null;
+  if (sec?.top.length) top.push(...sec.top);
+
+  const pushServer = (lines: string[]) => {
+    out.push('server {');
+    // join/split so a multi-line location string is scanned the same way indent() would flatten it
+    out.push(...indent(inheritSecurityHeaders(lines.join('\n')).split('\n')));
+    out.push('}');
+  };
 
   const wwwRedirect: string[] = [];
   if (d.type !== 'subdomain') {
@@ -253,40 +269,26 @@ export function renderSite(ctx: VhostContext): string {
     `# account=${ctx.account.username} site=${d.name} type=${d.type}`,
     ...top,
     '',
-    'server {',
-    ...indent(['listen 80;', 'listen [::]:80;', ...common]),
   ];
-  if (ctx.ssl && d.force_https && !ctx.suspended) {
-    out.push(
-      ...indent([
-        ...httpOnly,
-        `location ^~ /.well-known/acme-challenge/ { root ${ACME_WEBROOT}; default_type text/plain; }`,
-        `location / { return 301 https://$host$request_uri; }`,
-      ]),
-    );
-  } else {
-    out.push(...indent([...httpOnly, `location ^~ /.well-known/acme-challenge/ { root ${ACME_WEBROOT}; default_type text/plain; }`, ...body]));
-  }
-  out.push('}');
+  const httpLines = ['listen 80;', 'listen [::]:80;', ...common, ...httpOnly, `location ^~ /.well-known/acme-challenge/ { root ${ACME_WEBROOT}; default_type text/plain; }`];
+  if (ctx.ssl && d.force_https && !ctx.suspended) httpLines.push(`location / { return 301 https://$host$request_uri; }`);
+  else httpLines.push(...body);
+  pushServer(httpLines);
 
   if (ctx.ssl) {
-    out.push(
-      '',
-      'server {',
-      ...indent([
-        ...tlsListen(443),
-        ...common,
-        `ssl_certificate ${ctx.ssl.cert};`,
-        `ssl_certificate_key ${ctx.ssl.key};`,
-        'ssl_protocols TLSv1.2 TLSv1.3;',
-        'ssl_prefer_server_ciphers off;',
-        'ssl_session_cache shared:KPSSL:10m;',
-        'ssl_session_timeout 1d;',
-        ...(d.force_https ? ['add_header Strict-Transport-Security "max-age=31536000" always;'] : []),
-        ...body,
-      ]),
-      '}',
-    );
+    out.push('');
+    pushServer([
+      ...tlsListen(443),
+      ...common,
+      `ssl_certificate ${ctx.ssl.cert};`,
+      `ssl_certificate_key ${ctx.ssl.key};`,
+      'ssl_protocols TLSv1.2 TLSv1.3;',
+      'ssl_prefer_server_ciphers off;',
+      'ssl_session_cache shared:KPSSL:10m;',
+      'ssl_session_timeout 1d;',
+      ...(sec?.server ?? []),
+      ...body,
+    ]);
   }
   return out.join('\n') + '\n';
 }

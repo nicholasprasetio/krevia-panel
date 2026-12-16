@@ -909,6 +909,25 @@ export async function removeAccountWeb(account: AccountRow)
 export function previewSite(domainId: number): string | null
 ```
 
+### core/security-headers.ts
+
+HTTPS headers inside `renderSite` (not a vhost contributor). Maps keep an upstream value when the application already sent the header. `inheritSecurityHeaders` repeats server-level `add_header` into locations that set their own. Per-site state is `domains.settings.security_headers`. Snippet: `/etc/nginx/snippets/krevia-site/<domain>.conf`.
+
+```ts
+export const SITE_SNIPPET_DIR = '/etc/nginx/snippets/krevia-site';
+export const HSTS_VALUE = 'max-age=31536000';
+export const DEFAULT_PERMISSIONS_POLICY = 'accelerometer=(), camera=(), geolocation=(), gyroscope=(), interest-cohort=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=()';
+export const HEADER_VALUE: RegExp
+export const SECURITY_HEADER_DEFAULTS: Record<'x_content_type_options' | 'x_frame_options' | 'referrer_policy' | 'permissions_policy', string>
+export const securityHeaderPatchSchema: z.ZodType
+export function siteSnippetPath(domain: string): string | null
+export function siteSnippetFile(domain: string): string | null
+export function securityHeadersFor(input: { domainId: number; domainName: string; forceHttps: boolean; settings: Record<string, any> }): { top: string[]; server: string[] }
+export function saveSecurityHeaderSettings(domain: DomainRow, patch: SecurityHeaderPatch)
+export function presentSecurityHeaders(domain: DomainRow)
+export function inheritSecurityHeaders(block: string): string
+```
+
 ### core/schema.sql (condensed: table(columns))
 
 ```
