@@ -163,6 +163,23 @@ describe('devtools: applications', () => {
     assert.equal(script.status, 400);
   });
 
+  it('explains a failed install when the application folder is missing (bilingual job error)', async () => {
+    const before = db.get<any>('SELECT app_root FROM devtools_apps WHERE id = ?', appId).app_root;
+    db.run("UPDATE devtools_apps SET app_root = 'apps/belum-dibuat' WHERE id = ?", appId);
+    try {
+      const res = await t.as('customer').post(`${base(t.ids.account)}/apps/${appId}/install`);
+      assert.equal(res.status, 202, res.raw);
+      const job = await waitJob(res);
+      assert.equal(job.status, 'failed', JSON.stringify(job));
+      // job.error is string | null; a missing message still fails these matches.
+      const error = job.error ?? '';
+      assert.match(error, /Folder aplikasi "apps\/belum-dibuat" belum ada/);
+      assert.match(error, / \/ The application folder "apps\/belum-dibuat" does not exist/);
+    } finally {
+      db.run('UPDATE devtools_apps SET app_root = ? WHERE id = ?', before, appId);
+    }
+  });
+
   it('enforces the package app limit (Bisnis = 3)', async () => {
     const c = t.as('customer');
     for (const [i, p] of [['2', '/b2'], ['3', '/b3']] as const) {

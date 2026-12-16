@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronsUpDown, House, Lock, Server } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, House, Lock, Server, Wrench } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { AppShell } from '@/components/shell/AppShell';
 import type { NavSection } from '@/components/shell/nav';
@@ -79,7 +79,13 @@ export default function HostingLayout() {
     );
 
   const sections: NavSection[] = [
-    { key: 'top', items: [{ key: 'home', label: { id: 'Beranda', en: 'Home' }, icon: House, to: base, end: true }] },
+    {
+      key: 'top',
+      items: [
+        { key: 'home', label: { id: 'Beranda', en: 'Home' }, icon: House, to: base, end: true },
+        { key: 'nicholai', label: { id: 'NicholAI Tools', en: 'NicholAI Tools' }, icon: Wrench, to: '/api/integrations/nicholai/sso', newTab: true },
+      ],
+    },
     ...sectionsFromGroups(groups, base),
   ];
   const suspended = account.status === 'suspended';

@@ -11,6 +11,7 @@ import { authenticate } from './core/auth.ts';
 import { execScript, run } from './core/db.ts';
 import { errorHandler, HttpError } from './core/http.ts';
 import { loadModules, registerModuleRoutes } from './core/modules.ts';
+import { registerNicholaiRoutes } from './integrations/nicholai.ts';
 import { SERVER_DB_MARKER } from './core/server-marker.ts';
 
 let schemaApplied = false;
@@ -111,6 +112,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
 
   await loadModules();
   await registerModuleRoutes(app);
+  registerNicholaiRoutes(app);
 
   // Unknown API routes -> JSON 404
   app.all('/api/*', async () => {

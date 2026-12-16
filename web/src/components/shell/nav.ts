@@ -10,6 +10,8 @@ export interface NavItem {
   /** Match the path exactly (area index links). */
   end?: boolean;
   badge?: Text;
+  /** Open in a new browser tab as a full page load (server routes such as signed SSO links). */
+  newTab?: boolean;
 }
 
 export interface NavSection {

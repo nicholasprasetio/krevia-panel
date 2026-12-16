@@ -62,6 +62,8 @@ Yang dilakukan installer (aman dijalankan ulang, hasil yang sama):
 6. Memasang service systemd `krevia-panel`, nginx (panel di port 2087 dengan TLS self-signed, terpisah dari vhost pelanggan), dan konfigurasi dasar semua modul (direktori include nginx, pool PHP-FPM, include BIND + AppArmor, peta virtual Postfix dengan pemeriksaan `reject_sender_login_mismatch` (pengirim amplop harus alamat milik login SMTP) ditambah kebijakan pengirim rspamd `/etc/rspamd/local.d/rspamd.lua` (header From kiriman ber-login di 587/465/webmail harus sama dengan login SMTP, juga untuk pengirim kosong `<>`; Roundcube tidak bisa memilih alamat identitas lain; juga diterapkan oleh `update.sh`), Dovecot, rspamd + Redis khusus rspamd, Roundcube di `https://<hostname>/webmail/`, Pure-FTPd PureDB, MariaDB root via `unix_socket`, peer map PostgreSQL, quota, `/proc` dengan `hidepid=2`, wp-cli, composer, jail fail2ban, ClamAV, ufw).
 7. Menampilkan ringkasan: URL panel, lokasi kredensial, status layanan, dan langkah berikutnya.
 
+**NicholAI SSO (opsional).** Installer tidak mengisi `KREVIA_SSO_SECRET`. Agar menu "NicholAI Tools" berjalan, tambahkan di `/etc/krevia/krevia.env` satu baris `KREVIA_SSO_SECRET=` diikuti rahasia acak minimal 32 karakter (misalnya keluaran `openssl rand -hex 32`), lalu `systemctl restart krevia-panel`. Opsional: `NICHOLAI_ORIGIN` (bawaan `https://nichol.ai.id`). Nilai rahasia tidak pernah ditulis di repositori. `update.sh` tidak mengubah `/etc/krevia`, jadi baris yang sudah ada tetap ada saat pembaruan kode.
+
 Log lengkap instalasi: `/var/log/krevia-install.log` (kata sandi admin tidak ditulis ke log).
 
 Mode file yang dijaga oleh `install.sh` dan `update.sh` (`harden_file_modes`, idempoten): kode panel `/opt/krevia-panel` milik root dan tidak bisa ditulis grup/lainnya (rsync `--chmod=go-w`, salinan rollback `/opt/krevia-panel.prev` 0700), `/etc/krevia` 0700, `krevia.env` 0600, `/var/lib/krevia` 0700, `/root/krevia-initial-admin.txt` 0600, `/var/log/krevia` root:adm (bukan www-data), `panel.log` 0640 root:adm (bisa memuat URL webhook bertoken), `/var/log/krevia/domains` 0750 root:adm (log akses tiap domain tidak terbaca tenant lain). `smoke-test.sh` memeriksa semuanya. Untuk memeriksa hasil instalasi dengan akun uji nyata (membuat dan menghapus akun hosting, email, database, FTP), jalankan `sudo bash deploy/smoke-test.sh`.
@@ -121,7 +123,7 @@ Langkah migrasi idempoten tambahan di `update.sh` (aman dijalankan berulang): (1
 Yang perlu dicadangkan di luar server:
 
 - `/var/lib/krevia/` (database panel `krevia.db`, `secret.key`/kunci, lampiran tiket, bukti pembayaran, kunci DNSSEC tidak termasuk).
-- `/etc/krevia/` (termasuk `krevia.env` yang berisi `KP_SECRET`, tanpa itu sesi dan data terenkripsi tidak bisa dibaca).
+- `/etc/krevia/` (termasuk `krevia.env` yang berisi `KP_SECRET` dan, bila menu NicholAI Tools dipakai, `KREVIA_SSO_SECRET`; tanpa `KP_SECRET` sesi dan data terenkripsi tidak bisa dibaca).
 - `/var/cache/bind/` dan `/etc/bind/krevia/` (zona DNS dan kunci DNSSEC).
 - `/etc/dovecot/krevia/`, `/etc/postfix/krevia/`, `/var/lib/rspamd/dkim/` (data email dan kunci DKIM).
 - `/var/backups/krevia/` (arsip akun dari modul Backup; idealnya di disk terpisah).
