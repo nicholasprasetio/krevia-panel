@@ -5,6 +5,7 @@
  */
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { assertNotPlatformSsh } from '../../core/platform-ssh.ts';
 import { sys } from '../../core/system.ts';
 import type { AccountRow } from '../../core/types.ts';
 
@@ -19,20 +20,35 @@ async function asUser(account: AccountRow) {
 }
 
 export async function readUserFile(account: AccountRow, rel: string): Promise<string | null> {
+  const state = await readUserFileState(account, rel);
+  return state.status === 'ok' ? state.text : null;
+}
+
+/**
+ * Read a regular file inside the home. `missing` = no file. `error` = it exists (or is a symlink)
+ * but could not be read: callers that edit the file must stop instead of treating that as empty.
+ */
+export async function readUserFileState(account: AccountRow, rel: string): Promise<{ status: 'ok' | 'missing' | 'error'; text: string }> {
   const file = abs(account, rel);
-  if (sys.isSim) return sys.readFile(file);
-  const res = await sys.exec('sh', ['-c', 'if [ -f "$1" ]; then cat -- "$1"; else exit 4; fi', 'sh', file], {
-    ...(await asUser(account)),
-    accountId: account.id,
-    allowFail: true,
-    sensitive: true,
-  });
-  return res.code === 0 ? res.stdout : null;
+  if (sys.isSim) {
+    const text = await sys.readFile(file);
+    if (text !== null) return { status: 'ok', text };
+    return (await sys.stat(file)) ? { status: 'error', text: '' } : { status: 'missing', text: '' };
+  }
+  const res = await sys.exec(
+    'sh',
+    ['-c', 'if [ -f "$1" ] && [ ! -L "$1" ]; then cat -- "$1"; elif [ -e "$1" ] || [ -L "$1" ]; then exit 5; else exit 4; fi', 'sh', file],
+    { ...(await asUser(account)), accountId: account.id, allowFail: true, sensitive: true },
+  );
+  if (res.code === 0) return { status: 'ok', text: res.stdout };
+  if (res.code === 4) return { status: 'missing', text: '' };
+  return { status: 'error', text: '' };
 }
 
 /** Atomically write `rel` (temp file + rename) as the account user, creating its directory with `dirMode`. */
 export async function writeUserFile(account: AccountRow, rel: string, content: string, opts: { mode?: number; dirMode?: number } = {}) {
   const file = abs(account, rel);
+  assertNotPlatformSsh(file);
   const mode = opts.mode ?? 0o600;
   const dirMode = opts.dirMode ?? 0o700;
   if (sys.isSim) {
@@ -40,7 +56,60 @@ export async function writeUserFile(account: AccountRow, rel: string, content: s
     await sys.writeFile(file, content, { mode, owner: account.username });
     return;
   }
-  const script = 'set -e; umask 077; d="${1%/*}"; [ -d "$d" ] || mkdir -p -m "$3" -- "$d"; t="$1.kp-tmp.$$"; cat > "$t"; chmod "$2" -- "$t"; mv -f -- "$t" "$1"';
+  const script = 'set -e; umask 077; d="${1%/*}"; [ -d "$d" ] || mkdir -p -m "$3" -- "$d"; chmod "$3" -- "$d"; t="$1.kp-tmp.$$"; cat > "$t"; chmod "$2" -- "$t"; mv -f -- "$t" "$1"';
+  await sys.exec('sh', ['-c', script, 'sh', file, mode.toString(8), dirMode.toString(8)], {
+    ...(await asUser(account)),
+    input: content,
+    accountId: account.id,
+    sensitive: true,
+  });
+}
+
+/**
+ * Append `content` to `rel`. An existing file is never truncated or replaced. When the file does not
+ * already end in a newline, one is written first so `content` cannot stick to the last line.
+ * A symlink is refused. The directory is mode `dirMode` (0700) and the file mode `mode` (0600).
+ */
+export async function appendUserFile(account: AccountRow, rel: string, content: string, opts: { mode?: number; dirMode?: number } = {}) {
+  const file = abs(account, rel);
+  assertNotPlatformSsh(file);
+  const mode = opts.mode ?? 0o600;
+  const dirMode = opts.dirMode ?? 0o700;
+  const dir = path.posix.dirname(file);
+  if (sys.isSim) {
+    await sys.mkdir(dir, { mode: dirMode, owner: account.username });
+    const existing = await sys.readFile(file);
+    if (existing === null) {
+      if (await sys.stat(file)) throw new Error(`Refusing to overwrite ${file}: it exists but could not be read`);
+      await sys.writeFile(file, content, { mode, owner: account.username });
+      return;
+    }
+    const sep = existing.length > 0 && !existing.endsWith('\n') ? '\n' : '';
+    await sys.appendFile(file, sep + content);
+    return;
+  }
+  // `: >` under noclobber only creates a missing file; `>>` is the only write to a file that already has bytes.
+  const script = [
+    'set -e',
+    'umask 077',
+    'file=$1',
+    'mode=$2',
+    'dirmode=$3',
+    'd=${file%/*}',
+    '[ -d "$d" ] || mkdir -p -m "$dirmode" -- "$d"',
+    'chmod "$dirmode" -- "$d"',
+    'if [ -L "$file" ]; then echo "refusing symlink" >&2; exit 5; fi',
+    'if [ -e "$file" ] && [ ! -f "$file" ]; then echo "not a regular file" >&2; exit 5; fi',
+    'if [ ! -e "$file" ]; then (set -C; : > "$file") || true; fi',
+    'if [ -L "$file" ] || [ ! -f "$file" ]; then echo "refusing symlink" >&2; exit 5; fi',
+    'if [ -s "$file" ]; then',
+    '  nl=$(printf \'\\n\')',
+    '  last=$(tail -c 1 -- "$file")',
+    '  [ "$last" = "$nl" ] || printf \'\\n\' >> "$file"',
+    'fi',
+    'cat >> "$file"',
+    'chmod "$mode" -- "$file"',
+  ].join('\n');
   await sys.exec('sh', ['-c', script, 'sh', file, mode.toString(8), dirMode.toString(8)], {
     ...(await asUser(account)),
     input: content,
@@ -51,6 +120,7 @@ export async function writeUserFile(account: AccountRow, rel: string, content: s
 
 export async function removeUserFile(account: AccountRow, rel: string) {
   const file = abs(account, rel);
+  assertNotPlatformSsh(file);
   if (sys.isSim) {
     await sys.remove(file);
     return;
