@@ -49,6 +49,15 @@ export function collectSniEntries(): { defaultDir: string | null; entries: SniEn
       entries.push({ host: h, dir: `${SSL_ROOT}/_service/mail` });
     }
   }
+  const panelSvc = get<{ id: number; names: string; fingerprint: string }>("SELECT id, names, fingerprint FROM ssl_certs WHERE service = 'panel'");
+  if (panelSvc) {
+    fingerprints.push(panelSvc.fingerprint);
+    for (const h of json<string[]>(panelSvc.names, []).filter((n) => !n.startsWith('*.') && isSafeHost(n))) {
+      if (seen.has(h)) continue;
+      seen.add(h);
+      entries.push({ host: h, dir: `${SSL_ROOT}/_service/panel` });
+    }
+  }
   const certs = all<{ account_id: number; name: string; names: string; fingerprint: string }>(
     `SELECT c.account_id, c.name, c.names, c.fingerprint FROM ssl_certs c JOIN accounts a ON a.id = c.account_id
      WHERE c.scope = 'domain' AND a.status != 'provisioning' ORDER BY c.name`,

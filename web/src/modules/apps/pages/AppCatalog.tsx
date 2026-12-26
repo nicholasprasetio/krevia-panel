@@ -158,7 +158,7 @@ function AppCard({ app, accountId }: { app: CatalogEntry; accountId: number }) {
         {incompatible && (
           <p className="flex items-start gap-1.5 text-xs text-warning">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-            <span>{app.php_message ?? t('Butuh versi PHP yang berbeda.', 'Needs a different PHP version.')}</span>
+            <span>{app.php_message ? tm(app.php_message) : t('Butuh versi PHP yang berbeda.', 'Needs a different PHP version.')}</span>
           </p>
         )}
         <div className="flex items-center gap-2">

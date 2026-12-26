@@ -83,7 +83,7 @@ export default function HostingLayout() {
       key: 'top',
       items: [
         { key: 'home', label: { id: 'Beranda', en: 'Home' }, icon: House, to: base, end: true },
-        { key: 'nicholai', label: { id: 'NicholAI Tools', en: 'NicholAI Tools' }, icon: Wrench, to: '/api/integrations/nicholai/sso', newTab: true },
+        { key: 'nicholai', label: { id: 'NicholAI Tools', en: 'NicholAI Tools' }, icon: Wrench, to: base + '/nicholai' },
       ],
     },
     ...sectionsFromGroups(groups, base),

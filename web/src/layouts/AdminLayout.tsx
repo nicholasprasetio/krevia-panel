@@ -1,4 +1,4 @@
-import { LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard, Wrench } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import type { NavSection } from '@/components/shell/nav';
 import { BrandLogo, BrandMark } from '@/components/ui';
@@ -11,7 +11,9 @@ export default function AdminLayout() {
   const active = useActivePage('admin', '/admin');
   const activeHidden = useActivePageHidden(active);
   const sections: NavSection[] = [
-    { key: 'top', items: [{ key: 'dashboard', label: { id: 'Dasbor', en: 'Dashboard' }, icon: LayoutDashboard, to: '/admin', end: true }] },
+    { key: 'top', items: [{ key: 'dashboard', label: { id: 'Dasbor', en: 'Dashboard' }, icon: LayoutDashboard, to: '/admin', end: true },
+        { key: 'nicholai', label: { id: 'NicholAI Tools', en: 'NicholAI Tools' }, icon: Wrench, to: '/admin/nicholai' },
+      ] },
     ...sectionsFromGroups(
       groups.map((g) => ({ ...g, pages: g.pages.filter((p) => p.path !== '') })),
       '/admin',

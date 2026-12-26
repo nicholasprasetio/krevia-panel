@@ -27,6 +27,7 @@ import {
   MAX_LINES, applyLogrotate, listLogs, logOrThrow, logrotateState, openLogDownload, readLog, unitJournal,
 } from './logs.ts';
 import { applyNginx, nginxPatchSchema, nginxSettings, nginxState, renderCustom, renderGlobal, renderMain, testNginx } from './nginx.ts';
+import { applyOlsSettings, engineActionSchema, flushLscache, olsPatchSchema, previewOlsConfigs, runActiveEngineAction, switchEngineSchema, switchWebserver, syncOlsVhosts, testOlsConfig, webserverState } from './openlitespeed.ts';
 import { SERVICE_ACTIONS, listServices, runServiceAction, serviceStatus, watchServices, type ServiceAction } from './services.ts';
 import { ensureAllSimLogs, simPatch } from './sim.ts';
 import {
@@ -542,6 +543,67 @@ export default defineModule({
     app.get('/admin/server/cron', async (req) => {
       superAdmin(req);
       return systemCron();
+    });
+
+    // ------------------------------------------------------------------ webserver & OpenLiteSpeed
+    app.get('/admin/server/webserver', async (req) => {
+      superAdmin(req);
+      return webserverState();
+    });
+
+    app.put('/admin/server/webserver/openlitespeed', async (req) => {
+      superAdmin(req);
+      const body = parse(olsPatchSchema, req.body, req);
+      if (!Object.keys(body).length) throw badRequest(m('Tidak ada yang diubah.', 'Nothing to change.'));
+      const next = await applyOlsSettings(body, { locale: localeOf(req) });
+      audit(req, 'server.ols_update', { details: { ...next } });
+      return webserverState();
+    });
+
+    app.post('/admin/server/webserver/openlitespeed/sync', async (req) => {
+      superAdmin(req);
+      const r = await syncOlsVhosts({ locale: localeOf(req) });
+      audit(req, 'server.ols_sync', { details: { synced: r.synced, ok: r.test.ok } });
+      return r;
+    });
+
+    app.post('/admin/server/webserver/openlitespeed/preview', async (req) => {
+      superAdmin(req);
+      const body = parse(olsPatchSchema, req.body ?? {}, req);
+      return previewOlsConfigs(body);
+    });
+
+    app.post('/admin/server/webserver/openlitespeed/test', async (req) => {
+      superAdmin(req);
+      const r = await testOlsConfig();
+      audit(req, 'server.ols_test', { details: { ok: r.ok } });
+      return r;
+    });
+
+    app.post('/admin/server/webserver/openlitespeed/flush-cache', async (req) => {
+      superAdmin(req);
+      const r = await flushLscache();
+      audit(req, 'server.ols_flush_cache', { details: { cleared: r.cleared } });
+      return r;
+    });
+
+    app.post('/admin/server/webserver/switch', async (req) => {
+      superAdmin(req);
+      const body = parse(switchEngineSchema, req.body, req);
+      if (!boolOf(body.confirm)) {
+        throw badRequest(m('Konfirmasi diperlukan untuk mengganti server web.', 'Confirmation is required to switch the web server.'), { confirm_required: true });
+      }
+      const r = await switchWebserver(body.engine, { locale: localeOf(req) });
+      audit(req, 'server.webserver_switch', { details: { engine: body.engine, active: r.active } });
+      return { ...r, state: await webserverState() };
+    });
+
+    app.post('/admin/server/webserver/action', async (req) => {
+      superAdmin(req);
+      const body = parse(engineActionSchema, req.body, req);
+      const r = await runActiveEngineAction(body.action);
+      audit(req, 'server.webserver_action', { details: { engine: r.engine, action: r.action, ok: r.ok } });
+      return r;
     });
 
     // ------------------------------------------------------------------ logs

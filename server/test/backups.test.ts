@@ -1094,7 +1094,7 @@ describe('backups: settings, summary, hooks and housekeeping', () => {
   it('low disk space refuses new backups', async () => {
     const su = t.as('superAdmin');
     await purge();
-    await su.put(A('/settings'), { min_free_mb: 10_000_000 });
+    await su.put(A('/settings'), { min_free_mb: 100_000_000 });
     const r = await customer().post(B(t.ids.account), { type: 'dns' });
     assert.equal(r.status, 500);
     assert.match(r.body.error.message, /Ruang disk|disk/i);

@@ -1,4 +1,4 @@
-import { ArrowLeft, UserRound } from 'lucide-react';
+import { ArrowLeft, UserRound, Wrench } from 'lucide-react';
 import { Link } from 'react-router';
 import { AppShell } from '@/components/shell/AppShell';
 import type { NavSection } from '@/components/shell/nav';
@@ -14,6 +14,7 @@ export default function AccountLayout() {
   const { groups } = useAreaPages('account');
   const active = useActivePage('account', '/account');
   const sections: NavSection[] = sectionsFromGroups(groups, '/account');
+  sections.unshift({ key: 'nicholai', items: [{ key: 'nicholai', label: { id: 'NicholAI Tools', en: 'NicholAI Tools' }, icon: Wrench, to: '/account/nicholai' }] });
   if (!hasPage('account', 'profile')) sections.unshift({ key: 'top', items: [{ key: 'profile', label: { id: 'Profil', en: 'Profile' }, icon: UserRound, to: '/account/profile' }] });
   return (
     <AppShell

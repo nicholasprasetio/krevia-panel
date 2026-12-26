@@ -17,6 +17,7 @@ export interface ServiceDef {
 
 const BASE: ServiceDef[] = [
   { key: 'nginx', unit: 'nginx', label: m('Web server Nginx', 'Nginx web server'), description: m('Melayani semua situs web dan panel.', 'Serves every website and the panel.'), group: 'web', critical: true, reloadable: true, check: ['nginx', ['-t']] },
+  { key: 'openlitespeed', unit: 'lshttpd', label: m('Web server OpenLiteSpeed', 'OpenLiteSpeed web server'), description: m('Web server open-source dengan LSCache dan HTTP/3 (QUIC).', 'Open-source web server with LSCache and HTTP/3 (QUIC).'), group: 'web', critical: false, reloadable: true, check: ['/usr/local/lsws/bin/openlitespeed', ['-t']] },
   { key: 'mariadb', unit: 'mariadb', label: m('Database MariaDB', 'MariaDB database'), description: m('Database MySQL/MariaDB pelanggan.', 'Customer MySQL/MariaDB databases.'), group: 'database', critical: true, reloadable: false },
   { key: 'postgresql', unit: 'postgresql', label: m('Database PostgreSQL', 'PostgreSQL database'), description: m('Database PostgreSQL pelanggan.', 'Customer PostgreSQL databases.'), group: 'database', critical: false, reloadable: true },
   { key: 'postfix', unit: 'postfix', label: m('Pengirim email Postfix', 'Postfix mail transfer'), description: m('Mengirim dan menerima email (SMTP).', 'Sends and receives email (SMTP).'), group: 'mail', critical: true, reloadable: true, check: ['postfix', ['check']] },
