@@ -13,7 +13,7 @@ import { appsBase, categoryLabel, languageName, type CatalogEntry, type Install,
 import { useInstallActions } from '../components/useInstallActions';
 
 interface DetailRes extends CatalogEntry {
-  domains: { id: number; name: string; php_version: string; compatible: boolean; php_message: string | null }[];
+  domains: { id: number; name: string; php_version: string; compatible: boolean; php_message: import('@/lib/i18n').Text | null }[];
 }
 interface TargetsRes {
   items: { id: number; name: string; installs: { id: number; app: string; path: string }[] }[];
@@ -75,7 +75,7 @@ function Wizard({ app, targets, accountId }: { app: DetailRes; targets: TargetsR
     const errs: Record<string, string> = {};
     if (s === 0) {
       if (!domain) errs.domain_id = t('Pilih domain tujuan.', 'Choose a target domain.');
-      else if (!domain.compatible) errs.domain_id = domain.php_message ?? t('Versi PHP domain ini tidak cocok.', 'This domain’s PHP version is not compatible.');
+      else if (!domain.compatible) errs.domain_id = domain.php_message ? tm(domain.php_message) : t('Versi PHP domain ini tidak cocok.', 'This domain’s PHP version is not compatible.');
       if (cleanPath) {
         if (app.root_only) errs.path = t(`${app.name} hanya bisa dipasang di folder utama domain.`, `${app.name} can only be installed in the domain root.`);
         else if (!PATH_RE.test(cleanPath)) errs.path = t('Maksimal 3 tingkat folder; hanya huruf, angka, titik, minus, garis bawah.', 'Up to 3 folder levels; only letters, numbers, dot, dash and underscore.');

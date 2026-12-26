@@ -38,7 +38,13 @@ export function registerNicholaiRoutes(app: FastifyInstance) {
       throw new HttpError(503, 'not_configured', { id: 'Integrasi NicholAI belum dikonfigurasi.', en: 'The NicholAI integration is not configured.' });
     if (!/^[^@\s]{1,64}@[^@\s]{1,190}$/.test(String(user.email || '')))
       throw new HttpError(400, 'invalid_email', { id: 'Email akun panel tidak valid.', en: 'The panel account email is not valid.' });
-    const url = signNicholaiLink(secret, { email: user.email, name: user.name || user.username });
+    // Optional deep link into a NicholAI tool (?next=/tool/ssl-score). Same rule NicholAI applies to `next`:
+    // a local path only, so the signed link can never be turned into an open redirect.
+    const rawNext = (req.query as { next?: unknown } | undefined)?.next;
+    const next = typeof rawNext === 'string' && rawNext ? rawNext : '/';
+    if (!/^\/[A-Za-z0-9/_?=&%.-]{0,200}$/.test(next) || next.startsWith('//'))
+      throw new HttpError(400, 'invalid_next', { id: 'Tujuan NicholAI tidak valid.', en: 'The NicholAI destination is not valid.' });
+    const url = signNicholaiLink(secret, { email: user.email, name: user.name || user.username }, next);
     reply.header('cache-control', 'no-store').header('referrer-policy', 'no-referrer');
     return reply.redirect(url, 302);
   });

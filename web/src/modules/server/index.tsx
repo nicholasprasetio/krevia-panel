@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Activity, ArrowUpCircle, CalendarClock, Globe, Network, ScrollText, Server } from 'lucide-react';
+import { Activity, ArrowUpCircle, CalendarClock, Globe, Network, ScrollText, Server, Zap } from 'lucide-react';
 import { defineModule } from '@/lib/modules';
 
 export default defineModule({
@@ -72,6 +72,17 @@ export default defineModule({
       roles: ['super_admin'],
       keywords: ['apt', 'update', 'upgrade', 'paket', 'package', 'security'],
       component: lazy(() => import('./pages/Updates')),
+    },
+    {
+      path: 'server/webserver',
+      title: { id: 'Web Server & OpenLiteSpeed', en: 'Web Server & OpenLiteSpeed' },
+      description: { id: 'Beralih antara Nginx dan OpenLiteSpeed, kelola LSCache, HTTP/3, dan vhost.', en: 'Switch between Nginx and OpenLiteSpeed, manage LSCache, HTTP/3, and vhosts.' },
+      icon: Zap,
+      group: 'server',
+      order: 55,
+      roles: ['super_admin'],
+      keywords: ['openlitespeed', 'litespeed', 'ols', 'lscache', 'http3', 'quic', 'nginx', 'web server'],
+      component: lazy(() => import('./pages/WebServerEngine')),
     },
     {
       path: 'server/nginx',

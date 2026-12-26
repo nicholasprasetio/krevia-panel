@@ -96,9 +96,9 @@ function Breadcrumbs({ crumbs }: { crumbs: ShellCrumb[] }) {
   const folded = hideFirst ? [first, ...middle] : collapsed ? middle : [];
   const fold = folded.length > 0;
   return (
-    <div ref={boxRef} className="relative min-w-0">
+    <div ref={boxRef} className="relative min-w-0 overflow-hidden">
       {/* Invisible natural-width copy of the full trail, used only for measuring. */}
-      <ol ref={measureRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex w-max items-center gap-1.5 whitespace-nowrap text-[13px]">
+      <ol ref={measureRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 hidden w-max items-center gap-1.5 whitespace-nowrap text-[13px] md:flex">
         {crumbs.map((c, i) => (
           <li key={i} className={cn('flex items-center gap-1.5', i === crumbs.length - 1 && 'font-semibold')}>
             {i > 0 && <span>/</span>}

@@ -32,7 +32,7 @@ export interface CatalogEntry {
   enabled: boolean;
   mirror: boolean;
   php_compatible?: boolean;
-  php_message?: string | null;
+  php_message?: import('@/lib/i18n').Text | null;
   installed?: number;
   // admin only
   installs?: number;

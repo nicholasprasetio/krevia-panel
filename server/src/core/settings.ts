@@ -34,7 +34,7 @@ export interface ServerSettings {
   timezone: string;
   default_php: string;
   php_versions: string[];
-  webserver: 'nginx';
+  webserver: 'nginx' | 'openlitespeed';
   default_ttl: number;
   webmail_url: string;
   phpmyadmin_url: string;

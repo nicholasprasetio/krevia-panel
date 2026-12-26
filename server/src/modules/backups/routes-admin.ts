@@ -129,7 +129,7 @@ const destInput = z.object({
 
 const settingsInput = z.object({
   enabled: z.boolean(),
-  min_free_mb: z.number().int().min(0).max(10_000_000),
+  min_free_mb: z.number().int().min(0).max(1_000_000_000),
   notify_on_failure: z.boolean(),
   notify_email: z.union([z.literal(''), z.email()]),
   default_retention: z.number().int().min(1).max(365),
