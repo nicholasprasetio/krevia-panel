@@ -23,6 +23,7 @@ Catatan penting:
 
 - Jangan memasang di server yang sudah berisi nginx/Apache, MariaDB, Postfix, atau BIND dengan konfigurasi sendiri: installer mengambil alih konfigurasi layanan-layanan itu.
 - Port 25 keluar sering diblokir oleh penyedia VPS. Tanpa port 25 keluar, server tidak dapat mengirim email ke server lain (menerima email tetap bisa bila port 25 masuk terbuka). Minta penyedia membukanya sebelum menjual layanan email.
+- Jangan menimpa `/root/.ssh/authorized_keys` atau kunci privat platform di `/root/.ssh` (`id_rsa`, `id_ed25519`, dan sejenisnya). Pada Elastic VPS Dewacloud, SSH Gate dan Web SSH masuk sebagai root dengan kunci yang platform taruh di sana saat VM dibuat. `install.sh` dan `update.sh` tidak menulis berkas itu. Kunci SSH akun hosting hanya ditambahkan (append) ke `~/.ssh/authorized_keys` milik akun itu; kunci yang sudah ada, termasuk yang tidak dipasang panel, dibiarkan.
 - Container Virtuozzo/Jelastic (misalnya Dewacloud): firewall platform menulis aturannya sendiri ke iptables container
   (REJECT sebelum rantai ufw), sehingga port yang dibuka ufw/panel tetap tertutup. Matikan firewall platform di dashboard
   (Settings → Firewall) lalu jalankan `ufw --force enable` dan `systemctl restart fail2ban`, karena mematikannya ikut

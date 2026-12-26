@@ -9,6 +9,7 @@ import { notify } from '../../core/notify.ts';
 import { getSetting } from '../../core/settings.ts';
 import { sys, type ExecResult } from '../../core/system.ts';
 import type { AccountRow } from '../../core/types.ts';
+import { assertNotPlatformSsh } from '../../core/platform-ssh.ts';
 import { randomAlnum, randomToken, sha256, sqlDate } from '../../core/util.ts';
 import {
   asUser, assertSafeSimRepo, bad, cleanBranch, mkdirUser, readUserFile, removeInHome, resolveInHome, settings, simGitHardening, tailLines, truncate,
@@ -289,6 +290,10 @@ function nodeKeypair(comment: string) {
 export async function createKey(account: AccountRow, name: string): Promise<KeyRow> {
   const comment = `krevia-${account.username}-${name.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 30)}`;
   const keyPath = `${keyDir(account)}/kp_${randomAlnum(10)}`;
+  // ssh-keygen -f replaces an existing file. Only a fresh kp_* name, never id_rsa / authorized_keys / /root/.ssh.
+  assertNotPlatformSsh(keyPath);
+  assertNotPlatformSsh(`${keyPath}.pub`);
+  if (!/^kp_[a-z0-9]+$/.test(path.posix.basename(keyPath))) throw new Error(`Refusing to generate an SSH key at ${keyPath}`);
   await mkdirUser(account, keyDir(account), 0o700);
   let pub = '';
   if (sys.isLinux) {
@@ -316,7 +321,12 @@ export async function createKey(account: AccountRow, name: string): Promise<KeyR
 }
 
 export async function removeKey(account: AccountRow, key: KeyRow) {
-  for (const p of [key.key_path, `${key.key_path}.pub`]) await removeInHome(account, p);
+  for (const p of [key.key_path, `${key.key_path}.pub`]) {
+    assertNotPlatformSsh(p);
+    const base = path.posix.basename(p).replace(/\.pub$/, '');
+    if (!base.startsWith('kp_')) throw new Error(`Refusing to delete SSH file ${p}`);
+    await removeInHome(account, p);
+  }
   run('UPDATE devtools_repos SET key_id = NULL, updated_at = ? WHERE key_id = ?', sqlDate(), key.id);
   run('DELETE FROM devtools_keys WHERE id = ?', key.id);
 }

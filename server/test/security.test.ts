@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { setupTest, type TestContext } from './helpers.ts';
 
 let t: TestContext;
@@ -305,6 +308,88 @@ describe('security: SSH keys', () => {
     dbm.run('UPDATE packages SET disabled_features = ? WHERE id = ?', pkg.disabled_features, acc.package_id);
     assert.equal((await t.as('customer').get(`${A(t.ids.accountGamma)}/ssh/keys`)).status, 200);
     assert.equal((await agus.post(`${A(t.ids.accountEpsilon)}/ssh/keys/import`, { name: 'z', public_key: pubKey(5) })).status, 423);
+  });
+  it('appends a panel key without dropping or gluing an existing authorized_keys line', async () => {
+    const account = dbm.get<any>('SELECT * FROM accounts WHERE username = ?', 'kreviagamma')!;
+    const file = homeFile('.ssh/authorized_keys', 'kreviagamma');
+    const platform = pubKey(3, 'platform-keep');
+    const panel = pubKey(77, 'panel-key');
+    const handmade = pubKey(9, 'handmade');
+    await sysm.sys.mkdir(homeFile('.ssh', 'kreviagamma'), { mode: 0o700 });
+    await sysm.sys.writeFile(file, platform, { mode: 0o600 });
+    assert.equal(await ssh.authorizeKey(account, platform), false, 'key body already present');
+    assert.equal(await sysm.sys.readFile(file), platform, 'already-present key must not rewrite the file');
+    assert.equal(await ssh.deauthorizeKey(account, platform.split(' ')[1]!), false, 'unmarked key is not panel-owned');
+    assert.equal(await sysm.sys.readFile(file), platform);
+    assert.equal(await ssh.authorizeKey(account, panel), true);
+    if (process.platform !== 'win32') {
+      const dir = await sysm.sys.stat(homeFile('.ssh', 'kreviagamma'));
+      const st = await sysm.sys.stat(file);
+      assert.equal((dir!.mode & 0o777).toString(8), '700');
+      assert.equal((st!.mode & 0o777).toString(8), '600');
+    }
+    let ak = (await sysm.sys.readFile(file))!;
+    assert.ok(ak.startsWith(`${platform}\n`), ak);
+    assert.ok(ak.includes(`# krevia-panel\n${panel}\n`), ak);
+    assert.equal(ak.includes(`${platform}ssh-`), false);
+    assert.equal(ak.includes(`${platform}#`), false);
+    const once = ak;
+    assert.equal(await ssh.authorizeKey(account, panel), false);
+    assert.equal(await sysm.sys.readFile(file), once);
+    await sysm.sys.writeFile(file, once + handmade + '\n', { mode: 0o600 });
+    const fp = ssh.parsePublicKeyLine(handmade)!.fingerprint;
+    assert.equal(await ssh.deauthorizeFingerprint(account, fp), true);
+    ak = (await sysm.sys.readFile(file))!;
+    assert.ok(ak.includes(platform));
+    assert.ok(ak.includes(panel.split(' ')[1]!));
+    assert.equal(ak.includes(handmade.split(' ')[1]!), false);
+    assert.equal(await ssh.deauthorizeFingerprint(account, ssh.parsePublicKeyLine(panel)!.fingerprint), false, 'marked panel key is not removed as external');
+    assert.equal(await ssh.deauthorizeKey(account, panel.split(' ')[1]!), true);
+    ak = (await sysm.sys.readFile(file))!;
+    assert.ok(ak.includes(platform));
+    assert.equal(ak.includes(panel.split(' ')[1]!), false);
+    assert.equal(ak.includes('# krevia-panel'), false);
+  });
+  it('does not write /root/.ssh when adding a hosting key', async () => {
+    const account = dbm.get<any>('SELECT * FROM accounts WHERE username = ?', 'kreviagamma')!;
+    const platform = `${pubKey(4, 'krevia-dewacloud')}\n`;
+    await sysm.sys.mkdir('/root/.ssh', { mode: 0o700 });
+    await sysm.sys.writeFile('/root/.ssh/authorized_keys', platform, { mode: 0o600 });
+    await sysm.sys.writeFile('/root/.ssh/id_rsa', 'PLATFORM PRIVATE KEY\n', { mode: 0o600 });
+    await assert.rejects(() => ssh.authorizeKey({ ...account, home_dir: '/root' }, pubKey(5, 'nope')));
+    await assert.rejects(() => ssh.deauthorizeKey({ ...account, home_dir: '/root' }, 'AAAA'));
+    const git = await import('../src/modules/devtools/git.ts');
+    await assert.rejects(() => git.createKey({ ...account, home_dir: '/root' }, 'dewacloud'));
+    assert.equal(await sysm.sys.readFile('/root/.ssh/authorized_keys'), platform);
+    assert.equal(await sysm.sys.readFile('/root/.ssh/id_rsa'), 'PLATFORM PRIVATE KEY\n');
+    assert.deepEqual((await sysm.sys.readDir('/root/.ssh')).sort(), ['authorized_keys', 'id_rsa']);
+    // later sshd lock-out checks treat any key in this file as root access; put the sandbox back
+    await sysm.sys.remove('/root/.ssh/authorized_keys');
+    await sysm.sys.remove('/root/.ssh/id_rsa');
+    const blocked = '/home/kreviagamma-unreadable/.ssh/authorized_keys';
+    await sysm.sys.mkdir(blocked, { mode: 0o700 });
+    await assert.rejects(() => ssh.authorizeKey({ ...account, id: account.id + 50, home_dir: '/home/kreviagamma-unreadable' }, pubKey(6, 'x')));
+    assert.equal((await sysm.sys.stat(blocked))?.isDirectory(), true);
+  });
+  it('deploy scripts do not write authorized_keys or /root/.ssh', () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const p = path.join(dir, name);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (name.endsWith('.sh')) files.push(p);
+      }
+    };
+    walk(path.join(root, 'deploy'));
+    assert.ok(files.length >= 4);
+    for (const file of files) {
+      const code = readFileSync(file, 'utf8')
+        .split('\n')
+        .map((line) => line.replace(/#.*/, ''))
+        .join('\n');
+      assert.equal(/authorized_keys|\/root\/\.ssh/.test(code), false, file);
+    }
   });
   it('parses public keys and fingerprints', () => {
     const p = ssh.parsePublicKeyLine(pubKey(1, 'c'));

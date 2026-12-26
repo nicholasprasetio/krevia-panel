@@ -11,6 +11,7 @@ import path from 'node:path';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import { httpError } from '../../core/http.ts';
+import { assertNotPlatformSsh } from '../../core/platform-ssh.ts';
 import { allowCommands, sys } from '../../core/system.ts';
 import { zPort } from '../../core/validators.ts';
 import { REMOTE_SIM_DIR, WORK_DIR, m, seal, unseal, type DestinationRow } from './lib.ts';
@@ -139,6 +140,8 @@ export async function generateSshKey(comment: string): Promise<{ private_key: st
     const dir = `${WORK_DIR}/keys`;
     await sys.mkdir(dir, { mode: 0o700 });
     const file = `${dir}/gen-${randomBytes(6).toString('hex')}`;
+    assertNotPlatformSsh(file);
+    assertNotPlatformSsh(`${file}.pub`);
     try {
       await sys.exec('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', safeComment, '-f', file], { timeoutMs: 30_000 });
       const priv = (await sys.readFile(file)) ?? '';
@@ -149,7 +152,9 @@ export async function generateSshKey(comment: string): Promise<{ private_key: st
       await sys.remove(`${file}.pub`).catch(() => {});
     }
   }
-  await sys.exec('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', safeComment, '-f', `${WORK_DIR}/keys/gen`], { simulate: () => ({ stdout: '' }) });
+  const simFile = `${WORK_DIR}/keys/gen`;
+  assertNotPlatformSsh(simFile);
+  await sys.exec('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', safeComment, '-f', simFile], { simulate: () => ({ stdout: '' }) });
   const kp = generateKeyPairSync('ed25519');
   const jwk = kp.publicKey.export({ format: 'jwk' }) as { x: string };
   return {

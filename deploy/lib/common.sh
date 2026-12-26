@@ -583,6 +583,9 @@ ensure_modsecurity_base() {
 }
 
 configure_ssh_hosting() {
+  # Only the Match drop-in below. Do not create, truncate, or replace /root/.ssh/authorized_keys
+  # or platform identity files (id_rsa, id_ed25519, …). On Dewacloud the SSH Gate and Web SSH
+  # log in as root with the key the platform wrote there when the VM was created.
   groupadd --force "$NOSHELL_GROUP"
   [[ -x /usr/sbin/sshd ]] || { warn "sshd tidak terpasang - pembatasan akun tanpa shell dilewati"; return 0; }
   local prev=""

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { isIP } from 'node:net';
 import { promises as dns } from 'node:dns';
 import { httpError, type Msg } from '../../core/http.ts';
+import { assertNotPlatformSsh, isAuthorizedKeysPath, isPlatformSshPath } from '../../core/platform-ssh.ts';
 import { registerSettingDefaults, getSetting } from '../../core/settings.ts';
 import { sys, type ExecOptions, type ExecResult } from '../../core/system.ts';
 import type { AccountRow } from '../../core/types.ts';
@@ -170,6 +171,9 @@ export async function mkdirUser(account: AccountRow, serverPath: string, mode?: 
 
 /** Write a file inside the home. linux: written by the account user (`tee`), never by root. Content is not logged. */
 export async function writeUserFile(account: AccountRow, serverPath: string, content: string, mode = 0o644) {
+  // `tee` without -a truncates. Never point it at authorized_keys or the platform key directory.
+  assertNotPlatformSsh(serverPath);
+  if (isAuthorizedKeysPath(serverPath)) throw new Error(`Refusing to overwrite ${serverPath}: authorized_keys is append-only`);
   await assertInHome(account, serverPath);
   if (sys.isLinux) {
     await mkdirUser(account, path.posix.dirname(serverPath));
@@ -197,6 +201,9 @@ export async function readUserFile(account: AccountRow, serverPath: string, maxB
 
 /** Remove a file/folder inside the home. linux: `rm` runs as the account user. Paths escaping the home are ignored. */
 export async function removeInHome(account: AccountRow, serverPath: string, opts: { recursive?: boolean } = {}) {
+  if (isPlatformSshPath(serverPath) || isAuthorizedKeysPath(serverPath)) {
+    throw new Error(`Refusing to remove ${serverPath}`);
+  }
   let rel: string;
   try {
     rel = homeRel(account, serverPath);
